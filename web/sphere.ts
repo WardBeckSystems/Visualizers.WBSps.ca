@@ -21,6 +21,7 @@ const TILT = 0.42;           // the north pole leans toward the viewer (radians)
 const LEVELS = 12;           // colour steps by level
 const AGES = 4;              // fade steps by age
 const KEY = 'xtm.viz.sphere';
+const BUCKETS = 2 * AGES * LEVELS; // side × age × level, then the play head's two sides
 const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
 
 type Stops = [number, number, number, number][];
@@ -56,6 +57,11 @@ export class Sphere {
   private held: Moment[] = [];
   private turn = 0;
   private last = 0;
+  /** coordinates by bucket, kept from frame to frame (a Path2D a bucket each frame was 100 MB of native churn):
+   * dots x, y, size; lines x0, y0, x1, y1 */
+  private bins: number[][] = Array.from({ length: BUCKETS + 2 }, () => []);
+  private xs = new Float32Array(BANDS);
+  private ys = new Float32Array(BANDS);
 
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     try {
@@ -112,11 +118,11 @@ export class Sphere {
     const R = Math.min(w, h) / (2 * (1 + lift * 0.85));
     const cx = w / 2, cy = h / 2 + R * 0.06;
     const ct = Math.cos(TILT), st = Math.sin(TILT);
-    // paths by side (back, front) × age × level, each filled or stroked once
-    const paths = [0, 1].map(() => Array.from({ length: AGES }, () => Array.from({ length: LEVELS }, () => new Path2D())));
-    const head = [new Path2D(), new Path2D()];
+    // coordinates by side (back, front) × age × level, each bucket filled or stroked as one path
+    const bins = this.bins;
+    for (const b of bins) b.length = 0;
     const dot = Math.max(1, R / 110);
-    const xs = new Float32Array(BANDS), ys = new Float32Array(BANDS), zs = new Float32Array(BANDS);
+    const { xs, ys } = this;
     const n = Math.min(COLS, ms.length);
     for (let i = 0; i < n; i++) {
       const mo = ms[i];
@@ -128,30 +134,40 @@ export class Sphere {
         const r = 1 + lift * lv * lv;
         const [cy0, sy0] = lat[b];
         const x = sy0 * sl * r, y = cy0 * r, z = sy0 * cl * r;
-        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R; zs[b] = y * st + z * ct;
-        const side = zs[b] >= 0 ? 1 : 0;
+        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R;
+        const side = y * st + z * ct >= 0 ? 1 : 0;
         const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
         if (this.lines) {
           if (b === 0) continue;
-          const p = i === 0 ? head[side] : paths[side][ageBin][Math.max(lvBin, Math.min(LEVELS - 1, Math.floor(mo.bands[b - 1] * LEVELS)))];
-          p.moveTo(xs[b - 1], ys[b - 1]); p.lineTo(xs[b], ys[b]);
+          const k = i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + Math.max(lvBin, Math.min(LEVELS - 1, Math.floor(mo.bands[b - 1] * LEVELS)));
+          bins[k].push(xs[b - 1], ys[b - 1], xs[b], ys[b]);
         } else {
-          const size = dot * (1 + 1.5 * lv);
-          (i === 0 ? head[side] : paths[side][ageBin][lvBin]).rect(xs[b] - size / 2, ys[b] - size / 2, size, size);
+          bins[i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + lvBin].push(xs[b], ys[b], dot * (1 + 1.5 * lv));
         }
       }
     }
     const lw = Math.max(1, R / 220);
+    // one bucket as the context's own path (no Path2D made)
+    const put = (q: number[], col: string, width: number) => {
+      if (!q.length) return;
+      g.beginPath();
+      if (this.lines) {
+        for (let j = 0; j < q.length; j += 4) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); }
+        g.strokeStyle = col; g.lineWidth = width; g.stroke();
+      } else {
+        for (let j = 0; j < q.length; j += 3) g.rect(q[j] - q[j + 2] / 2, q[j + 1] - q[j + 2] / 2, q[j + 2], q[j + 2]);
+        g.fillStyle = col; g.fill();
+      }
+    };
     const paint = (side: number, k: number) => {
-      paths[side].forEach((byLevel, a) => byLevel.forEach((p, l) => {
+      for (let a = 0; a < AGES; a++) for (let l = 0; l < LEVELS; l++) {
         const v = (l + 0.5) / LEVELS;
         g.globalAlpha = k * (1 - (0.75 * a) / AGES) * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
-        const col = scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink;
-        if (this.lines) { g.strokeStyle = col; g.lineWidth = lw; g.stroke(p); } else { g.fillStyle = col; g.fill(p); }
-      }));
+        put(bins[(side * AGES + a) * LEVELS + l], scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink, lw);
+      }
       // the play head
       g.globalAlpha = k;
-      if (this.lines) { g.strokeStyle = c.hot; g.lineWidth = lw * 2; g.stroke(head[side]); } else { g.fillStyle = c.hot; g.fill(head[side]); }
+      put(bins[BUCKETS + side], c.hot, lw * 2);
     };
     paint(0, 0.35);
     // the body of the sphere between the far side and the near

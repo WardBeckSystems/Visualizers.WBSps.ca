@@ -220,9 +220,24 @@ export function theme(el: Element): Ink {
 
 /** Size a canvas to its box (device pixels, at most 2×) and hand back its context, cleared (the screen's face is
  *  the canvas's CSS background, visualizers.css). */
+const boxes = new WeakMap<Element, [number, number]>();
+let sizer: ResizeObserver | null = null;
+/** A canvas's CSS box, as a ResizeObserver last said (reading clientWidth in a frame forced a layout of the page,
+ *  3 s in 10 with the console's other writes) */
+function box(cv: HTMLCanvasElement): [number, number] {
+  let b = boxes.get(cv);
+  if (b) return b;
+  sizer ??= new ResizeObserver((es) => es.forEach((e) => boxes.set(e.target, [e.contentRect.width, e.contentRect.height])));
+  sizer.observe(cv);
+  b = [0, 0];
+  boxes.set(cv, b);
+  return b;
+}
+
 export function screen(cv: HTMLCanvasElement, c: Ink): { g: CanvasRenderingContext2D; w: number; h: number } | null {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  const [bw, bh] = box(cv);
+  const w = Math.round(bw * dpr), h = Math.round(bh * dpr);
   if (!w || !h) return null;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const g = cv.getContext('2d');

@@ -6,7 +6,7 @@
  *
  *   CM-13 SPHERE       3 units  the spectrogram on a turning sphere; HOLD, DOTS / LINES / FACES, CLEAR, HEAT, EXAG (sphere.ts)
  *   CM-8  2D GRAPHS    2 units  a scatter of two measures, picked on its keys (graphs.ts)
- *   CM-9  3D CLOUD     2 units  three measures in a turning cube (cloud.ts)
+ *   CM-9  3D CLOUD     2 units  three measures in a turning cube, each axis picked on its keys (cloud.ts)
  *   CM-10 4D FACE BALL 3 units  the cloud in a 32-face ball, pulled to its pitch's face (faceball.ts)
  *   CM-11 5D VECTORS   2 units  five measures on parallel axes (multivector.ts)
  *   CM-12 EXAMINER     2 units  the last second round a ring and the raw block's fields (examiner.ts)
@@ -15,7 +15,7 @@ import { module } from '../../src/modules/wbs-module';
 import { FIELDS } from './analysis';
 import { Sphere, HEATS, EXAGS } from './sphere';
 import { Graphs, X_FIELDS, Y_FIELDS } from './graphs';
-import { Cloud } from './cloud';
+import { Cloud, Z_FIELDS } from './cloud';
 import { FaceBall } from './faceball';
 import { MultiVector } from './multivector';
 import { Examiner, ROWS } from './examiner';
@@ -43,7 +43,9 @@ function markup(): string {
         { title: 'ACROSS', cols: 4, keys: X_FIELDS.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-x': f } })) },
         { title: 'UP', cols: 4, keys: Y_FIELDS.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-y': f } })) },
       ] }),
-    module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d') }),
+    module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
+      groups: ([['x', 'ACROSS', X_FIELDS], ['y', 'UP', Y_FIELDS], ['z', 'DEPTH', Z_FIELDS]] as const).map(([a, title, fs]) =>
+        ({ title, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } })) })) }),
     module({ model: 'CM-10', does: '4D FACE BALL', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': '4d' }, body: screenHtml('4d') }),
     module({ model: 'CM-11', does: '5D VECTORS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '5d' }, body: screenHtml('5d') }),
     module({ model: 'CM-12', does: 'EXAMINER', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
@@ -62,7 +64,7 @@ export function mountVisualizers(after: Element): HTMLElement[] {
   const cv = (id: string) => at(id).querySelector<HTMLCanvasElement>('canvas')!;
   new Sphere(at('sphere'), cv('sphere'));
   new Graphs(at('2d'), cv('2d'));
-  new Cloud(cv('3d'));
+  new Cloud(at('3d'), cv('3d'));
   new FaceBall(cv('4d'));
   new MultiVector(cv('5d'));
   new Examiner(at('examiner'), cv('examiner'));

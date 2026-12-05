@@ -2,14 +2,16 @@
 /**
  * CM-13 SPHERE: the scrolling spectrogram wrapped round a turning sphere (user, 2026-12-05: "a 3d shape that shows
  * you the frequency domain over time … become points on a spinning sphere"). Each moment's spectrum is a meridian,
- * low notes at the right pole, high at the left, every band a point pushed out from the surface by its level. The
- * sphere turns a meridian a moment; the play head (the newest, in the hot colour) stays 45° below the front and the
- * past rolls up past the front and round the back (the picture turned 90° clockwise, user 2026-12-05). (The flat waterfall is SCANALYZERS' CM-6.)
+ * low notes at the top pole, high at the bottom, every band a point pushed out from the surface by its level. The
+ * sphere spins right to left about its upright axis (user, 2026-12-05: "go back to when it was spinning right to left"),
+ * a meridian a moment; the play head (the newest, in the hot colour) stays 45° right of the front and the past goes
+ * round the back. Drag the sphere to turn it and look all round it; drag the play head to move where the newest goes;
+ * a double click puts both back. (The flat waterfall is SCANALYZERS' CM-6.)
  *
  * Its keys (user, 2026-12-05: "a hold and setting … connect the dots and change the heat scales and exaggerations"):
  *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS, LINES (each meridian joined up) or
  *         FACES (the surface between the meridians filled); CLEAR blanks it, filled again from now
- *   HEAT  INK (the theme's ink on its face) or a heat scale on dark glass: SUN (the Scanalyzer's Sunset), FIRE,
+ *   HEAT  INK (the theme's ink) or a heat scale, on the theme's own meter face (user: "on the canvas of the theme"): SUN (the Scanalyzer's Sunset), FIRE,
  *         ICE, GREY
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
  * The choices are remembered (HOLD is not).
@@ -17,8 +19,8 @@
 import { live, BANDS, HZ, theme, screen, type Ink, type Moment } from './analysis';
 
 const COLS = 160;            // meridians: the last 6.7 s
-const HEAD = Math.PI / 4;    // where the newest meridian is: 45° from the front (below it, the picture turned)
-const TILT = 0.42;           // the low notes' pole leans toward the viewer (radians)
+const HEAD = Math.PI / 4;    // where the newest meridian is at first: 45° right of the front (dragged elsewhere, kept)
+const TILT = 0.42;           // the north pole leans toward the viewer at first (radians)
 const LEVELS = 12;           // colour steps by level
 const AGES = 4;              // fade steps by age
 const KEY = 'xtm.viz.sphere';
@@ -63,6 +65,13 @@ export class Sphere {
   private held: Moment[] = [];
   private turn = 0;
   private last = 0;
+  /** where the play head is, and the view: turned (yaw) and tipped (pitch) by a drag */
+  private head = HEAD;
+  private yaw = 0;
+  private pitch = TILT;
+  /** the play head's points on screen last frame (canvas px), for grabbing it */
+  private headPts = new Float32Array(2 * BANDS);
+  private headN = 0;
   /** coordinates by bucket, kept from frame to frame (a Path2D a bucket each frame was 100 MB of native churn):
    * dots x, y, size; lines x0, y0, x1, y1 */
   private bins: number[][] = Array.from({ length: BUCKETS + 2 }, () => []);
@@ -78,6 +87,7 @@ export class Sphere {
       if (SHOWS.includes(s.show)) this.show = s.show; else if (s.lines) this.show = 'lines';
       if (HEATS.some((h) => h.id === s.heat)) this.heat = s.heat;
       if (EXAGS.includes(s.exag)) this.exag = s.exag;
+      if (Number.isFinite(s.head)) this.head = s.head;
     } catch {}
     mod.addEventListener('click', (e) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
@@ -94,12 +104,52 @@ export class Sphere {
       } else if (what === 'show') this.show = v as Show;
       else if (what === 'heat') this.heat = v;
       else if (what === 'exag') this.exag = Number(v);
-      try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag })); } catch {}
+      try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, head: this.head })); } catch {}
       this.keys();
     });
     this.keys();
-    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes on the right; the play head (the newest) 45° below the front; the louder the band, the further it stands out';
+    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
+    this.drag();
+  }
+
+  /** Drag the sphere to turn it, or the play head (grabbed within a few px of it) to move it round; double click: back */
+  private drag(): void {
+    const cv = this.cv;
+    cv.style.cursor = 'grab';
+    cv.style.touchAction = 'none';
+    let mode: '' | 'turn' | 'head' = '', x0 = 0, y0 = 0;
+    cv.addEventListener('pointerdown', (e) => {
+      const k = cv.width / (cv.clientWidth || 1); // canvas px a CSS px (read on a press, not in a frame)
+      const px = e.offsetX * k, py = e.offsetY * k, near = 10 * k;
+      mode = 'turn';
+      for (let j = 0; j < this.headN; j += 2) if (Math.hypot(this.headPts[j] - px, this.headPts[j + 1] - py) < near) { mode = 'head'; break; }
+      x0 = e.clientX; y0 = e.clientY;
+      cv.setPointerCapture(e.pointerId);
+      cv.style.cursor = 'grabbing';
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!mode) {
+        // over the play head: a hand that says it can be moved
+        const k = cv.width / (cv.clientWidth || 1), px = e.offsetX * k, py = e.offsetY * k;
+        let on = false;
+        for (let j = 0; j < this.headN; j += 2) if (Math.hypot(this.headPts[j] - px, this.headPts[j + 1] - py) < 10 * k) { on = true; break; }
+        cv.style.cursor = on ? 'ew-resize' : 'grab';
+        return;
+      }
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      x0 = e.clientX; y0 = e.clientY;
+      if (mode === 'head') this.head += dx * 0.012;
+      else { this.yaw += dx * 0.01; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy * 0.01)); }
+    });
+    const up = () => {
+      if (mode === 'head') try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, head: this.head })); } catch {}
+      mode = '';
+      cv.style.cursor = 'grab';
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener('dblclick', () => { this.head = HEAD; this.yaw = 0; this.pitch = TILT; up(); });
   }
 
   private keys(): void {
@@ -120,9 +170,8 @@ export class Sphere {
     if (!s) return;
     const { g, w, h } = s;
     const scale = HEATS.find((x) => x.id === this.heat)?.stops;
-    // a heat scale is drawn on dark glass (the bezel's colour), the ink on the theme's lit face
-    if (scale) { g.fillStyle = c.bezel; g.fillRect(0, 0, w, h); }
-    const body = scale ? c.bezel : c.bg;
+    // every scale on the theme's own meter face (the canvas's CSS background)
+    const body = c.bg;
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;
     if (this.hold) { this.turn += dt * HZ; ms = this.held; spin = this.turn; }
@@ -130,8 +179,9 @@ export class Sphere {
 
     const lift = EXAG_STEP * this.exag;
     const R = 1.1 * Math.min(w, h) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05)
-    const cx = w / 2 - R * 0.06, cy = h / 2;
-    const ct = Math.cos(TILT), st = Math.sin(TILT);
+    const cx = w / 2, cy = h / 2 + R * 0.06;
+    const ct = Math.cos(this.pitch), st = Math.sin(this.pitch), cyw = Math.cos(this.yaw), syw = Math.sin(this.yaw);
+    this.headN = 0;
     // coordinates by side (back, front) × age × level, each bucket filled or stroked as one path
     const bins = this.bins;
     for (const b of bins) b.length = 0;
@@ -140,18 +190,19 @@ export class Sphere {
     const n = Math.min(COLS, ms.length);
     for (let i = 0; i < n; i++) {
       const mo = ms[i];
-      const lon = HEAD - ((i + spin) / COLS) * 2 * Math.PI;
+      const lon = this.head - ((i + spin) / COLS) * 2 * Math.PI;
       const cl = Math.cos(lon), sl = Math.sin(lon);
       const ageBin = Math.min(AGES - 1, Math.floor((i / COLS) * AGES));
       for (let b = 0; b < BANDS; b++) {
         const lv = mo.bands[b];
         const r = 1 + lift * lv * lv;
         const [cy0, sy0] = lat[b];
-        const x = sy0 * sl * r, y = cy0 * r, z = sy0 * cl * r;
-        // the picture turned 90° clockwise (user, 2026-12-05: "rotate it 90 clockwise"): the low notes' pole on the
-        // right, the newest 45° below the front
-        xs[b] = cx + (y * ct - z * st) * R; ys[b] = cy + x * R;
+        const x0 = sy0 * sl * r, y = cy0 * r, z0 = sy0 * cl * r;
+        // the view: turned about the upright axis, then tipped toward the viewer
+        const x = x0 * cyw + z0 * syw, z = -x0 * syw + z0 * cyw;
+        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R;
         const side = y * st + z * ct >= 0 ? 1 : 0;
+        if (i === 0) { this.headPts[this.headN++] = xs[b]; this.headPts[this.headN++] = ys[b]; }
         const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
         if (this.show === 'faces') {
           // the play head a line; every other meridian a strip of faces back to the one before it (newer)

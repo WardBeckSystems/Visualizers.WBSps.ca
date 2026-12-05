@@ -1,10 +1,16 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
  * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds as a
- * cloud in a turning cube, a point a moment: across BRIGHT, up LOUD, in depth NOISY. Drag to turn it; let go and
- * it turns slowly on its own. The newest glows; the past fades and shrinks.
+ * cloud in a turning cube, a point a moment: across, up and in depth what the keys pick (user, 2026-12-05: "the cloud
+ * needs to be able to pick the axis"; BRIGHT, LOUD, NOISY at first). Drag to turn it; let go and it turns slowly on
+ * its own. The newest glows; the past fades and shrinks.
  */
-import { live, theme, screen, view3, orbit, FIELDS } from './analysis';
+import { live, theme, screen, view3, orbit, FIELDS, type Field } from './analysis';
+import { X_FIELDS, Y_FIELDS } from './graphs';
+
+export { X_FIELDS, Y_FIELDS };
+export const Z_FIELDS: Field[] = ['noisy', 'wide', 'flux', 'clarity'];
+const KEY = 'xtm.viz.3d';
 
 const EDGES: [number, number][] = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
 const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
@@ -12,11 +18,37 @@ const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 :
 export class Cloud {
   private o;
   private last = 0;
+  private ax: Record<'x' | 'y' | 'z', Field> = { x: 'bright', y: 'level', z: 'noisy' };
 
-  constructor(private cv: HTMLCanvasElement) {
+  constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     this.o = orbit(cv);
-    cv.title = `The last 10 s as a cloud, a point a moment: across ${FIELDS.bright.label.toLowerCase()}, up ${FIELDS.level.label.toLowerCase()}, in depth ${FIELDS.noisy.label.toLowerCase()}. Drag to turn it`;
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (X_FIELDS.includes(s.x)) this.ax.x = s.x;
+      if (Y_FIELDS.includes(s.y)) this.ax.y = s.y;
+      if (Z_FIELDS.includes(s.z)) this.ax.z = s.z;
+    } catch {}
+    mod.addEventListener('click', (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-3d]');
+      if (!k) return;
+      const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
+      this.ax[a] = f;
+      try { localStorage.setItem(KEY, JSON.stringify(this.ax)); } catch {}
+      this.keys();
+    });
+    this.keys();
     live.watch(cv, (now) => this.draw(now));
+  }
+
+  private keys(): void {
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((k) => {
+      const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
+      const on = this.ax[a] === f;
+      k.classList.toggle('active', on);
+      k.setAttribute('aria-pressed', String(on));
+    });
+    const { x, y, z } = this.ax;
+    this.cv.title = `The last 10 s as a cloud, a point a moment: across, ${FIELDS[x].title}; up, ${FIELDS[y].title}; in depth, ${FIELDS[z].title}. Drag to turn it`;
   }
 
   private draw(now: number): void {
@@ -26,7 +58,7 @@ export class Cloud {
     const s = screen(this.cv, c);
     if (!s) return;
     const { g, w, h } = s;
-    const S = Math.min(w, h) * 0.3, cx = w / 2, cy = h / 2;
+    const S = Math.min(w, h) * 0.22, cx = w / 2, cy = h / 2;
     const P = (x: number, y: number, z: number) => view3(x, y, z, this.o.yaw, this.o.pitch, cx, cy, S);
     g.strokeStyle = c.grid; g.lineWidth = 1;
     g.beginPath();
@@ -36,13 +68,14 @@ export class Cloud {
     g.font = `700 ${Math.round(w / 26)}px ui-monospace, monospace`;
     g.textAlign = 'center';
     const lab = (t: string, x: number, y: number, z: number) => { const p = P(x, y, z); g.fillText(t, p[0], p[1]); };
-    lab(FIELDS.bright.label, 0, -1.25, 1); lab(FIELDS.level.label, -1.25, 0, 1); lab(FIELDS.noisy.label, 1.25, -1, 0);
+    const { x: fx, y: fy, z: fz } = this.ax;
+    lab(FIELDS[fx].label, 0, -1.25, 1); lab(FIELDS[fy].label, -1.25, 0, 1); lab(FIELDS[fz].label, 1.25, -1, 0);
     const ms = live.moments, n = ms.length;
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < n; i++) {
       const m = ms[i];
       if (!m.live) continue;
-      const p = P(m.bright * 2 - 1, m.level * 2 - 1, m.noisy * 2 - 1);
+      const p = P(m[fx] * 2 - 1, m[fy] * 2 - 1, m[fz] * 2 - 1);
       pts.push([p[0], p[1], p[2], (n - 1 - i) / n]);
     }
     pts.sort((a, b) => a[2] - b[2]);

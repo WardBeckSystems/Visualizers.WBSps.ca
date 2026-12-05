@@ -2,9 +2,9 @@
 /**
  * CM-13 SPHERE: the scrolling spectrogram wrapped round a turning sphere (user, 2026-12-05: "a 3d shape that shows
  * you the frequency domain over time … become points on a spinning sphere"). Each moment's spectrum is a meridian,
- * low notes at the left pole, high at the right, every band a point pushed out from the surface by its level. The
- * sphere rolls toward the viewer a meridian a moment; the play head (the newest, in the hot colour) stays 45° above the
- * front and the past rolls down past the front and round the back (turned 90° counterclockwise, user 2026-12-05). (The flat waterfall is SCANALYZERS' CM-6.)
+ * low notes at the right pole, high at the left, every band a point pushed out from the surface by its level. The
+ * sphere turns a meridian a moment; the play head (the newest, in the hot colour) stays 45° below the front and the
+ * past rolls up past the front and round the back (the picture turned 90° clockwise, user 2026-12-05). (The flat waterfall is SCANALYZERS' CM-6.)
  *
  * Its keys (user, 2026-12-05: "a hold and setting … connect the dots and change the heat scales and exaggerations"):
  *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS, LINES (each meridian joined up) or
@@ -17,7 +17,7 @@
 import { live, BANDS, HZ, theme, screen, type Ink, type Moment } from './analysis';
 
 const COLS = 160;            // meridians: the last 6.7 s
-const HEAD = Math.PI / 4;    // where the newest meridian is: 45° from the front (above it, the picture turned)
+const HEAD = Math.PI / 4;    // where the newest meridian is: 45° from the front (below it, the picture turned)
 const TILT = 0.42;           // the low notes' pole leans toward the viewer (radians)
 const LEVELS = 12;           // colour steps by level
 const AGES = 4;              // fade steps by age
@@ -98,7 +98,7 @@ export class Sphere {
       this.keys();
     });
     this.keys();
-    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes on the left; rolling toward you, the play head (the newest) 45° above the front; the louder the band, the further it stands out';
+    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes on the right; the play head (the newest) 45° below the front; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
   }
 
@@ -129,8 +129,8 @@ export class Sphere {
     else { const all = live.moments; ms = []; for (let i = all.length - 1; i >= Math.max(0, all.length - COLS) && all[i].t > this.since; i--) ms.push(all[i]); spin = live.due; }
 
     const lift = EXAG_STEP * this.exag;
-    const R = Math.min(w, h) / (2 * (1 + lift * 0.85));
-    const cx = w / 2 + R * 0.06, cy = h / 2;
+    const R = 1.1 * Math.min(w, h) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05)
+    const cx = w / 2 - R * 0.06, cy = h / 2;
     const ct = Math.cos(TILT), st = Math.sin(TILT);
     // coordinates by side (back, front) × age × level, each bucket filled or stroked as one path
     const bins = this.bins;
@@ -148,9 +148,9 @@ export class Sphere {
         const r = 1 + lift * lv * lv;
         const [cy0, sy0] = lat[b];
         const x = sy0 * sl * r, y = cy0 * r, z = sy0 * cl * r;
-        // the picture turned 90° counterclockwise (user, 2026-12-05: "rotate this 90 degrees so it rotates towards you …
-        // counterclockwise"): the low notes' pole on the left, the newest at the top, the past rolling down toward you
-        xs[b] = cx - (y * ct - z * st) * R; ys[b] = cy - x * R;
+        // the picture turned 90° clockwise (user, 2026-12-05: "rotate it 90 clockwise"): the low notes' pole on the
+        // right, the newest 45° below the front
+        xs[b] = cx + (y * ct - z * st) * R; ys[b] = cy + x * R;
         const side = y * st + z * ct >= 0 ? 1 : 0;
         const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
         if (this.show === 'faces') {

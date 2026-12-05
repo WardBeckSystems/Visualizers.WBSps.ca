@@ -1,0 +1,18 @@
+/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/* VISUALIZERS (web/index.ts): each module a screen as wide as the face less 10 %, filling what its keys leave.
+   The screen is the theme's lamp-lit meter face, like SCANALYZERS' windows: the defaults here (Ward-Beck.com),
+   every other theme in its own file (css/themes/<theme>.css, body.theme-… .viz-mod). */
+.viz-mod {
+  --viz-face-hi: #fff6cc; --viz-face-mid: #fbb024; --viz-face-lo: #b85104; --viz-face-y: 38%; --viz-bezel: #0b0c0e;
+  --viz-ink: rgba(20, 16, 8, 0.88); --viz-hot: rgba(153, 27, 27, 0.9); --viz-grid: rgba(20, 16, 8, 0.3);
+}
+.wbs-mod.viz-mod[data-rack-units="2"] { --rack-units: 2; }
+.wbs-mod.viz-mod[data-rack-units="3"] { --rack-units: 3; }
+.viz-mod .viz-screen { flex: 1 1 auto; min-height: 0; width: 90%; }
+.viz-mod .viz-screen canvas { width: 100%; height: 100%; box-sizing: border-box; border-radius: 3px; border: 2px solid var(--viz-bezel); touch-action: none;
+  background: linear-gradient(180deg, var(--viz-face-hi) 0%, var(--viz-face-mid) var(--viz-face-y), var(--viz-face-lo) 100%); }
+.viz-mod [data-viz="3d"], .viz-mod [data-viz="4d"] { cursor: grab; }
+.viz-fields { flex: none; width: 90%; align-self: center; font: 700 0.6rem/1 ui-monospace, monospace; }
+.viz-fields .wbs-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 5px; }
+.viz-fields .wbs-line b { font-weight: 800; }
+.viz-fields .wbs-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

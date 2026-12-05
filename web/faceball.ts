@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-7 4D FACE BALL (VISUALIZER.4D-FaceBall, after VISUALIZER.Like.audio's FaceBall4D and its solid.mjs): the 3D
+ * CM-10 4D FACE BALL (VISUALIZER.4D-FaceBall, after VISUALIZER.Like.audio's FaceBall4D and its solid.mjs): the 3D
  * cloud (across BRIGHT, up LOUD, in depth NOISY) inside a truncated icosahedron, and a fourth dimension as a pull:
  * each moment is pulled toward the face of its loudest pitch class, as hard as the sound is tonal. The twelve
  * pentagons are the twelve pitch classes round the circle of fifths. A clearly tonal passage gathers on its

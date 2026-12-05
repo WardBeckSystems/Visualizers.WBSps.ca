@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-8 5D VECTORS (VISUALIZER.5D-MultiVector): five measures of each moment at once, on five parallel axes
+ * CM-11 5D VECTORS (VISUALIZER.5D-MultiVector): five measures of each moment at once, on five parallel axes
  * (LOUD, BRIGHT, NOISY, FLUX, WIDE), a line a moment across them; the last three seconds, the newest glowing.
  * Where the lines bunch the sound is steady; where they fan out it is changing. The Scanalyzer retired its 5D tile
  * because nothing drew five dimensions (its README); this one does.

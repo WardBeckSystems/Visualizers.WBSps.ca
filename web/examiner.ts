@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-9 EXAMINER (VISUALIZER.Examiner, after the Scanalyzer Examiner's radial waveform and field table): a close
+ * CM-12 EXAMINER (VISUALIZER.Examiner, after the Scanalyzer Examiner's radial waveform and field table): a close
  * look at what is arriving. On the screen, the last second wrapped round a ring (drawRadialWaveform: each spoke
  * the loudest positive peak outward and the loudest negative inward of its slice, the write head at 3 o'clock
  * going clockwise). Below it, the raw block: its rate and length, peak, RMS, crest, DC offset, samples at full

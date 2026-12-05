@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-5 2D GRAPHS (VISUALIZER.2D-Graphs, after VISUALIZER.Like.audio's Scatter2D): a scatter of the last ten
+ * CM-8 2D GRAPHS (VISUALIZER.2D-Graphs, after VISUALIZER.Like.audio's Scatter2D): a scatter of the last ten
  * seconds, a point a moment, x and y picked on the keys below; the newest glows, the past fades. A trail joins the
  * last second so the way the sound moves reads at a glance.
  */

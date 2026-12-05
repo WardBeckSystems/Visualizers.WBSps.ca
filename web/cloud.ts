@@ -1,6 +1,6 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-6 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds as a
+ * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds as a
  * cloud in a turning cube, a point a moment: across BRIGHT, up LOUD, in depth NOISY. Drag to turn it; let go and
  * it turns slowly on its own. The newest glows; the past fades and shrinks.
  */

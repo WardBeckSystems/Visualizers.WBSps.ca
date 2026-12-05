@@ -11,7 +11,7 @@
  * Its keys (user, 2026-12-05: "a hold and setting … connect the dots and change the heat scales and exaggerations"):
  *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS, LINES (each meridian joined up) or
  *         FACES (the surface between the meridians filled); CLEAR blanks it, filled again from now
- *   HEAT  INK (the theme's ink) or a heat scale, on the theme's own meter face (user: "on the canvas of the theme"): SUN (the Scanalyzer's Sunset), FIRE,
+ *   HEAT  INK (light ink) or a heat scale, all on the black screen (user: "on a black background … not the sunrise"): SUN (the Scanalyzer's Sunset), FIRE,
  *         ICE, GREY
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
  * The choices are remembered (HOLD is not).
@@ -170,7 +170,7 @@ export class Sphere {
     if (!s) return;
     const { g, w, h } = s;
     const scale = HEATS.find((x) => x.id === this.heat)?.stops;
-    // every scale on the theme's own meter face (the canvas's CSS background)
+    // every scale on the black screen (the canvas's CSS background, --viz-screen)
     const body = c.bg;
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;

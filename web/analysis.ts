@@ -207,14 +207,14 @@ export const FIELDS: Record<Field, { label: string; title: string }> = {
 
 /** The theme's screen colours (--viz-*: visualizers.css, and css/themes/<theme>.css), read again when the theme
  *  changes. bg is the face's middle, for what hides what is behind it. */
-export interface Ink { bg: string; ink: string; hot: string; grid: string; key: string }
+export interface Ink { bg: string; ink: string; hot: string; grid: string; bezel: string; key: string }
 let ink: Ink | null = null;
 export function theme(el: Element): Ink {
   const key = document.body.className;
   if (ink?.key === key) return ink;
   const cs = getComputedStyle(el);
   const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-  ink = { key, bg: v('--viz-face-mid', '#fbb024'), ink: v('--viz-ink', '#141008'), hot: v('--viz-hot', '#991b1b'), grid: v('--viz-grid', 'rgba(20, 16, 8, 0.3)') };
+  ink = { key, bg: v('--viz-face-mid', '#fbb024'), ink: v('--viz-ink', '#141008'), hot: v('--viz-hot', '#991b1b'), grid: v('--viz-grid', 'rgba(20, 16, 8, 0.3)'), bezel: v('--viz-bezel', '#0b0c0e') };
   return ink;
 }
 

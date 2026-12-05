@@ -3,69 +3,163 @@
  * CM-13 SPHERE: the scrolling spectrogram wrapped round a turning sphere (user, 2026-12-05: "a 3d shape that shows
  * you the frequency domain over time … become points on a spinning sphere"). Each moment's spectrum is a meridian,
  * low notes at the top pole, high at the bottom, every band a point pushed out from the surface by its level. The
- * sphere turns a meridian a moment, so the newest is always in front and the past goes round the back. (The flat
- * waterfall is SCANALYZERS' CM-6.)
+ * sphere turns a meridian a moment; the play head (the newest, in the hot colour) stays 45° right of the front and
+ * the past goes round the back. (The flat waterfall is SCANALYZERS' CM-6.)
+ *
+ * Its keys (user, 2026-12-05: "a hold and setting … connect the dots and change the heat scales and exaggerations"):
+ *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS or LINES (each meridian joined up)
+ *   HEAT  INK (the theme's ink on its face) or a heat scale on dark glass: SUN (the Scanalyzer's Sunset), FIRE,
+ *         ICE, GREY
+ *   EXAG  how far a full-scale band stands out: × 1 … × 8
+ * The choices are remembered (HOLD is not).
  */
-import { live, BANDS, theme, screen, type Ink } from './analysis';
+import { live, BANDS, HZ, theme, screen, type Ink, type Moment } from './analysis';
 
 const COLS = 160;            // meridians: the last 6.7 s
-const LIFT = 0.55;           // a full-scale band stands this far off the sphere (radii)
+const HEAD = Math.PI / 4;    // where the newest meridian is: 45° right of the front
 const TILT = 0.42;           // the north pole leans toward the viewer (radians)
-const LEVELS = 10;           // brightness steps (one path each)
+const LEVELS = 12;           // colour steps by level
+const AGES = 4;              // fade steps by age
+const KEY = 'xtm.viz.sphere';
 const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
 
+type Stops = [number, number, number, number][];
+/** Heat scales, dark to bright (data colours, like the Scanalyzer's Sunset table, not theme colours) */
+export const HEATS: { id: string; label: string; title: string; stops?: Stops }[] = [
+  { id: 'ink', label: 'INK', title: 'The theme’s ink on its meter face, the loudest in its red' },
+  { id: 'sun', label: 'SUN', title: 'Sunset (the Scanalyzer’s spectrogram): violet, red, orange, yellow, white, on dark glass',
+    stops: [[0, 60, 15, 90], [0.35, 179, 32, 74], [0.6, 240, 96, 42], [0.85, 251, 192, 64], [1, 255, 251, 224]] },
+  { id: 'fire', label: 'FIRE', title: 'Fire: red, orange, yellow, white, on dark glass',
+    stops: [[0, 110, 10, 0], [0.35, 220, 40, 0], [0.65, 255, 150, 0], [0.9, 255, 235, 80], [1, 255, 255, 255]] },
+  { id: 'ice', label: 'ICE', title: 'Ice: blue, cyan, white, on dark glass',
+    stops: [[0, 20, 40, 120], [0.4, 30, 110, 220], [0.75, 80, 210, 255], [1, 240, 255, 255]] },
+  { id: 'grey', label: 'GREY', title: 'Grey: white points on dark glass',
+    stops: [[0, 70, 70, 70], [1, 255, 255, 255]] },
+];
+export const EXAGS = [1, 2, 4, 8];
+const EXAG_STEP = 0.14;      // radii a full-scale band stands out, a step of EXAG
+
+const colour = (stops: Stops, v: number): string => {
+  let k = 0;
+  while (k < stops.length - 2 && v > stops[k + 1][0]) k++;
+  const [a0, r0, g0, b0] = stops[k], [a1, r1, g1, b1] = stops[k + 1];
+  const f = Math.max(0, Math.min(1, (v - a0) / (a1 - a0)));
+  return `rgb(${Math.round(r0 + (r1 - r0) * f)}, ${Math.round(g0 + (g1 - g0) * f)}, ${Math.round(b0 + (b1 - b0) * f)})`;
+};
+
 export class Sphere {
-  constructor(private cv: HTMLCanvasElement) {
-    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top, the newest in front; the louder the band, the further it stands out';
-    live.watch(cv, () => this.draw());
+  private hold = false;
+  private lines = false;
+  private heat = 'ink';
+  private exag = 4;
+  /** the moments held, newest first, and how far the sphere has turned since */
+  private held: Moment[] = [];
+  private turn = 0;
+  private last = 0;
+
+  constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      this.lines = !!s.lines;
+      if (HEATS.some((h) => h.id === s.heat)) this.heat = s.heat;
+      if (EXAGS.includes(s.exag)) this.exag = s.exag;
+    } catch {}
+    mod.addEventListener('click', (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
+      if (!k) return;
+      const [what, v] = k.dataset.vizSphere!.split(':');
+      if (what === 'hold') {
+        this.hold = !this.hold;
+        if (this.hold) { const ms = live.moments; this.held = ms.slice(-COLS).reverse(); this.turn = live.due; }
+      } else if (what === 'lines') this.lines = v === '1';
+      else if (what === 'heat') this.heat = v;
+      else if (what === 'exag') this.exag = Number(v);
+      try { localStorage.setItem(KEY, JSON.stringify({ lines: this.lines, heat: this.heat, exag: this.exag })); } catch {}
+      this.keys();
+    });
+    this.keys();
+    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest) 45° right of the front; the louder the band, the further it stands out';
+    live.watch(cv, (now) => this.draw(now));
   }
 
-  private draw(): void {
+  private keys(): void {
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
+      const [what, v] = k.dataset.vizSphere!.split(':');
+      const on = what === 'hold' ? this.hold : what === 'lines' ? this.lines === (v === '1')
+        : what === 'heat' ? this.heat === v : this.exag === Number(v);
+      k.classList.toggle('active', on);
+      k.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  private draw(now: number): void {
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    this.last = now;
     const c = theme(this.cv);
     const s = screen(this.cv, c);
-    if (s) this.sphere(s.g, s.w, s.h, c);
-  }
+    if (!s) return;
+    const { g, w, h } = s;
+    const scale = HEATS.find((x) => x.id === this.heat)?.stops;
+    // a heat scale is drawn on dark glass (the bezel's colour), the ink on the theme's lit face
+    if (scale) { g.fillStyle = c.bezel; g.fillRect(0, 0, w, h); }
+    const body = scale ? c.bezel : c.bg;
+    // live: the newest first; held: the moments held, still turning at the moments' pace
+    let ms: Moment[], spin: number;
+    if (this.hold) { this.turn += dt * HZ; ms = this.held; spin = this.turn; }
+    else { const all = live.moments; ms = []; for (let i = all.length - 1; i >= Math.max(0, all.length - COLS); i--) ms.push(all[i]); spin = live.due; }
 
-  private sphere(g: CanvasRenderingContext2D, w: number, h: number, c: Ink): void {
-    const R = Math.min(w, h) / (2 * (1 + LIFT * 0.8));
-    const cx = w / 2, cy = h / 2 + R * 0.12;
+    const lift = EXAG_STEP * this.exag;
+    const R = Math.min(w, h) / (2 * (1 + lift * 0.85));
+    const cx = w / 2, cy = h / 2 + R * 0.06;
     const ct = Math.cos(TILT), st = Math.sin(TILT);
-    const back: Path2D[] = Array.from({ length: LEVELS }, () => new Path2D());
-    const front: Path2D[] = Array.from({ length: LEVELS }, () => new Path2D());
+    // paths by side (back, front) × age × level, each filled or stroked once
+    const paths = [0, 1].map(() => Array.from({ length: AGES }, () => Array.from({ length: LEVELS }, () => new Path2D())));
+    const head = [new Path2D(), new Path2D()];
     const dot = Math.max(1, R / 110);
-    const ms = live.moments, n = Math.min(COLS, ms.length);
+    const xs = new Float32Array(BANDS), ys = new Float32Array(BANDS), zs = new Float32Array(BANDS);
+    const n = Math.min(COLS, ms.length);
     for (let i = 0; i < n; i++) {
-      const mo = ms[ms.length - 1 - i];
-      // the newest faces the viewer; the sphere turns smoothly between moments
-      const lon = -((i + live.due) / COLS) * 2 * Math.PI;
+      const mo = ms[i];
+      const lon = HEAD - ((i + spin) / COLS) * 2 * Math.PI;
       const cl = Math.cos(lon), sl = Math.sin(lon);
-      const age = i / COLS;
+      const ageBin = Math.min(AGES - 1, Math.floor((i / COLS) * AGES));
       for (let b = 0; b < BANDS; b++) {
         const lv = mo.bands[b];
-        const r = 1 + LIFT * lv * lv;
+        const r = 1 + lift * lv * lv;
         const [cy0, sy0] = lat[b];
         const x = sy0 * sl * r, y = cy0 * r, z = sy0 * cl * r;
-        const y2 = y * ct - z * st, z2 = y * st + z * ct;
-        const bright = Math.min(LEVELS - 1, Math.floor((0.12 + 0.88 * lv) * (1 - 0.7 * age) * LEVELS));
-        const size = dot * (1 + 1.5 * lv);
-        (z2 >= 0 ? front : back)[bright].rect(cx + x * R - size / 2, cy - y2 * R - size / 2, size, size);
+        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R; zs[b] = y * st + z * ct;
+        const side = zs[b] >= 0 ? 1 : 0;
+        const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
+        if (this.lines) {
+          if (b === 0) continue;
+          const p = i === 0 ? head[side] : paths[side][ageBin][Math.max(lvBin, Math.min(LEVELS - 1, Math.floor(mo.bands[b - 1] * LEVELS)))];
+          p.moveTo(xs[b - 1], ys[b - 1]); p.lineTo(xs[b], ys[b]);
+        } else {
+          const size = dot * (1 + 1.5 * lv);
+          (i === 0 ? head[side] : paths[side][ageBin][lvBin]).rect(xs[b] - size / 2, ys[b] - size / 2, size, size);
+        }
       }
     }
-    const paint = (paths: Path2D[], k: number) => paths.forEach((p, i) => {
-      g.globalAlpha = k * (0.15 + (0.85 * (i + 1)) / LEVELS);
-      g.fillStyle = i >= LEVELS - 2 ? c.hot : c.ink;
-      g.fill(p);
-    });
-    paint(back, 0.35);
+    const lw = Math.max(1, R / 220);
+    const paint = (side: number, k: number) => {
+      paths[side].forEach((byLevel, a) => byLevel.forEach((p, l) => {
+        const v = (l + 0.5) / LEVELS;
+        g.globalAlpha = k * (1 - (0.75 * a) / AGES) * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
+        const col = scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink;
+        if (this.lines) { g.strokeStyle = col; g.lineWidth = lw; g.stroke(p); } else { g.fillStyle = col; g.fill(p); }
+      }));
+      // the play head
+      g.globalAlpha = k;
+      if (this.lines) { g.strokeStyle = c.hot; g.lineWidth = lw * 2; g.stroke(head[side]); } else { g.fillStyle = c.hot; g.fill(head[side]); }
+    };
+    paint(0, 0.35);
     // the body of the sphere between the far side and the near
     g.globalAlpha = 0.8;
-    g.fillStyle = c.bg;
+    g.fillStyle = body;
     g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();
-    g.globalAlpha = 0.5;
-    g.strokeStyle = c.grid;
-    g.lineWidth = 1;
-    g.stroke();
-    paint(front, 1);
+    g.globalAlpha = 0.5; g.strokeStyle = c.grid; g.lineWidth = 1; g.stroke();
+    paint(1, 1);
     g.globalAlpha = 1;
   }
 }

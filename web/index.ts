@@ -4,7 +4,7 @@
  * what the XTM meters. VISUALIZER.Like.audio's viewers draw records a host hands them; here every record is a
  * moment of the input (analysis.ts). The model numbers go on from SCANALYZERS' CM-1 … CM-7 (CM = Code Module).
  *
- *   CM-13 SPHERE       3 units  the spectrogram as points on a turning sphere (sphere.ts)
+ *   CM-13 SPHERE       3 units  the spectrogram on a turning sphere; HOLD, DOTS / LINES, HEAT, EXAG (sphere.ts)
  *   CM-8  2D GRAPHS    2 units  a scatter of two measures, picked on its keys (graphs.ts)
  *   CM-9  3D CLOUD     2 units  three measures in a turning cube (cloud.ts)
  *   CM-10 4D FACE BALL 3 units  the cloud in a 32-face ball, pulled to its pitch's face (faceball.ts)
@@ -13,7 +13,7 @@
  */
 import { module } from '../../src/modules/wbs-module';
 import { FIELDS } from './analysis';
-import { Sphere } from './sphere';
+import { Sphere, HEATS, EXAGS } from './sphere';
 import { Graphs, X_FIELDS, Y_FIELDS } from './graphs';
 import { Cloud } from './cloud';
 import { FaceBall } from './faceball';
@@ -25,7 +25,16 @@ const screenHtml = (id: string) => `<div class="wbs-mod-meter viz-screen"><canva
 /** The six modules' markup (docs/MODULE-CONTRACT.md), in rack order. */
 function markup(): string {
   return [
-    module({ model: 'CM-13', does: 'SPHERE', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere') }),
+    module({ model: 'CM-13', does: 'SPHERE', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere'),
+      groups: [
+        { title: 'SHOW', cols: 3, keys: [
+          { label: 'HOLD', title: 'Freeze the picture (it keeps turning) to look all round it; again to go live', attrs: { 'data-viz-sphere': 'hold' } },
+          { label: 'DOTS', title: 'Each band a point', attrs: { 'data-viz-sphere': 'lines:0' } },
+          { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attrs: { 'data-viz-sphere': 'lines:1' } },
+        ] },
+        { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
+        { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
+      ] }),
     module({ model: 'CM-8', does: '2D GRAPHS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '2d' },
       body: screenHtml('2d'),
       groups: [
@@ -49,7 +58,7 @@ export function mountVisualizers(after: Element): HTMLElement[] {
   after.after(...mods);
   const at = (id: string) => mods.find((m) => m.dataset.vizMod === id)!;
   const cv = (id: string) => at(id).querySelector<HTMLCanvasElement>('canvas')!;
-  new Sphere(cv('sphere'));
+  new Sphere(at('sphere'), cv('sphere'));
   new Graphs(at('2d'), cv('2d'));
   new Cloud(cv('3d'));
   new FaceBall(cv('4d'));

@@ -21,7 +21,7 @@ whatever the XTM meters (sound card, browser tab or an MXL flow from the TAP). T
 
 | Module | Units | What it draws |
 |---|---|---|
-| **CM-13 SPHERE** | 3 | the spectrogram on a turning sphere: each moment's spectrum a meridian, low notes at the top, every band a point standing out as far as it is loud, the newest in front (the flat waterfall is SCANALYZERS' CM-6) |
+| **CM-13 SPHERE** | 3 | the spectrogram on a turning sphere: each moment's spectrum a meridian, low notes at the top, every band a point standing out as far as it is loud, the play head (the newest, in the hot colour) 45° right of the front. Keys: HOLD (freeze, still turning), DOTS or LINES (connect the dots), HEAT (INK on the theme's face, or SUN / FIRE / ICE / GREY on dark glass), EXAG (×1 … ×8 how far the bands stand out). The flat waterfall is SCANALYZERS' CM-6 |
 | **CM-8 2D GRAPHS** | 2 | a scatter of the last 10 s, a point a moment; ACROSS (BRIGHT, NOISY, WIDE, ZCR) and UP (LOUD, FLUX, PEAKY, TONAL) on its keys; the last second as a trail |
 | **CM-9 3D CLOUD** | 2 | BRIGHT × LOUD × NOISY in a turning cube; drag to turn it |
 | **CM-10 4D FACE BALL** | 3 | the cloud inside a truncated icosahedron (32 faces, built by truncating an icosahedron as the viewer's `solid.mjs` does), each moment pulled toward the pentagon of its loudest pitch class, the twelve pentagons round the circle of fifths, as hard as the sound is tonal |

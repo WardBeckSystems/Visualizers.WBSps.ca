@@ -2,12 +2,13 @@
 /**
  * CM-13 SPHERE: the scrolling spectrogram wrapped round a turning sphere (user, 2026-12-05: "a 3d shape that shows
  * you the frequency domain over time … become points on a spinning sphere"). Each moment's spectrum is a meridian,
- * low notes at the top pole, high at the bottom, every band a point pushed out from the surface by its level. The
- * sphere turns a meridian a moment; the play head (the newest, in the hot colour) stays 45° right of the front and
- * the past goes round the back. (The flat waterfall is SCANALYZERS' CM-6.)
+ * low notes at the left pole, high at the right, every band a point pushed out from the surface by its level. The
+ * sphere rolls toward the viewer a meridian a moment; the play head (the newest, in the hot colour) stays 45° above the
+ * front and the past rolls down past the front and round the back (turned 90° counterclockwise, user 2026-12-05). (The flat waterfall is SCANALYZERS' CM-6.)
  *
  * Its keys (user, 2026-12-05: "a hold and setting … connect the dots and change the heat scales and exaggerations"):
- *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS or LINES (each meridian joined up)
+ *   SHOW  HOLD freezes the picture, still turning, to look all round it; DOTS, LINES (each meridian joined up) or
+ *         FACES (the surface between the meridians filled); CLEAR blanks it, filled again from now
  *   HEAT  INK (the theme's ink on its face) or a heat scale on dark glass: SUN (the Scanalyzer's Sunset), FIRE,
  *         ICE, GREY
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
@@ -16,8 +17,8 @@
 import { live, BANDS, HZ, theme, screen, type Ink, type Moment } from './analysis';
 
 const COLS = 160;            // meridians: the last 6.7 s
-const HEAD = Math.PI / 4;    // where the newest meridian is: 45° right of the front
-const TILT = 0.42;           // the north pole leans toward the viewer (radians)
+const HEAD = Math.PI / 4;    // where the newest meridian is: 45° from the front (above it, the picture turned)
+const TILT = 0.42;           // the low notes' pole leans toward the viewer (radians)
 const LEVELS = 12;           // colour steps by level
 const AGES = 4;              // fade steps by age
 const KEY = 'xtm.viz.sphere';
@@ -38,6 +39,8 @@ export const HEATS: { id: string; label: string; title: string; stops?: Stops }[
     stops: [[0, 70, 70, 70], [1, 255, 255, 255]] },
 ];
 export const EXAGS = [1, 2, 4, 8];
+const SHOWS = ['dots', 'lines', 'faces'] as const;
+type Show = typeof SHOWS[number];
 const EXAG_STEP = 0.14;      // radii a full-scale band stands out, a step of EXAG
 
 const colour = (stops: Stops, v: number): string => {
@@ -50,7 +53,10 @@ const colour = (stops: Stops, v: number): string => {
 
 export class Sphere {
   private hold = false;
-  private lines = false;
+  /** DOTS, LINES (each meridian joined) or FACES (the surface between meridians filled) */
+  private show: Show = 'dots';
+  /** CLEAR: only the moments after this (live.moments' t) are drawn */
+  private since = -Infinity;
   private heat = 'ink';
   private exag = 4;
   /** the moments held, newest first, and how far the sphere has turned since */
@@ -62,11 +68,14 @@ export class Sphere {
   private bins: number[][] = Array.from({ length: BUCKETS + 2 }, () => []);
   private xs = new Float32Array(BANDS);
   private ys = new Float32Array(BANDS);
+  /** the meridian before (FACES joins it to this one) */
+  private pxs = new Float32Array(BANDS);
+  private pys = new Float32Array(BANDS);
 
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-      this.lines = !!s.lines;
+      if (SHOWS.includes(s.show)) this.show = s.show; else if (s.lines) this.show = 'lines';
       if (HEATS.some((h) => h.id === s.heat)) this.heat = s.heat;
       if (EXAGS.includes(s.exag)) this.exag = s.exag;
     } catch {}
@@ -76,22 +85,27 @@ export class Sphere {
       const [what, v] = k.dataset.vizSphere!.split(':');
       if (what === 'hold') {
         this.hold = !this.hold;
-        if (this.hold) { const ms = live.moments; this.held = ms.slice(-COLS).reverse(); this.turn = live.due; }
-      } else if (what === 'lines') this.lines = v === '1';
+        if (this.hold) { const ms = live.moments.filter((m) => m.t > this.since); this.held = ms.slice(-COLS).reverse(); this.turn = live.due; }
+      } else if (what === 'clear') {
+        // a blank sphere, filled again from now (the other visualizers keep their history)
+        const ms = live.moments;
+        this.since = ms.length ? ms[ms.length - 1].t : -Infinity;
+        this.held = [];
+      } else if (what === 'show') this.show = v as Show;
       else if (what === 'heat') this.heat = v;
       else if (what === 'exag') this.exag = Number(v);
-      try { localStorage.setItem(KEY, JSON.stringify({ lines: this.lines, heat: this.heat, exag: this.exag })); } catch {}
+      try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag })); } catch {}
       this.keys();
     });
     this.keys();
-    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest) 45° right of the front; the louder the band, the further it stands out';
+    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes on the left; rolling toward you, the play head (the newest) 45° above the front; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
   }
 
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
       const [what, v] = k.dataset.vizSphere!.split(':');
-      const on = what === 'hold' ? this.hold : what === 'lines' ? this.lines === (v === '1')
+      const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'show' ? this.show === v
         : what === 'heat' ? this.heat === v : this.exag === Number(v);
       k.classList.toggle('active', on);
       k.setAttribute('aria-pressed', String(on));
@@ -112,17 +126,17 @@ export class Sphere {
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;
     if (this.hold) { this.turn += dt * HZ; ms = this.held; spin = this.turn; }
-    else { const all = live.moments; ms = []; for (let i = all.length - 1; i >= Math.max(0, all.length - COLS); i--) ms.push(all[i]); spin = live.due; }
+    else { const all = live.moments; ms = []; for (let i = all.length - 1; i >= Math.max(0, all.length - COLS) && all[i].t > this.since; i--) ms.push(all[i]); spin = live.due; }
 
     const lift = EXAG_STEP * this.exag;
     const R = Math.min(w, h) / (2 * (1 + lift * 0.85));
-    const cx = w / 2, cy = h / 2 + R * 0.06;
+    const cx = w / 2 + R * 0.06, cy = h / 2;
     const ct = Math.cos(TILT), st = Math.sin(TILT);
     // coordinates by side (back, front) × age × level, each bucket filled or stroked as one path
     const bins = this.bins;
     for (const b of bins) b.length = 0;
     const dot = Math.max(1, R / 110);
-    const { xs, ys } = this;
+    let { xs, ys, pxs, pys } = this;
     const n = Math.min(COLS, ms.length);
     for (let i = 0; i < n; i++) {
       const mo = ms[i];
@@ -134,10 +148,18 @@ export class Sphere {
         const r = 1 + lift * lv * lv;
         const [cy0, sy0] = lat[b];
         const x = sy0 * sl * r, y = cy0 * r, z = sy0 * cl * r;
-        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R;
+        // the picture turned 90° counterclockwise (user, 2026-12-05: "rotate this 90 degrees so it rotates towards you …
+        // counterclockwise"): the low notes' pole on the left, the newest at the top, the past rolling down toward you
+        xs[b] = cx - (y * ct - z * st) * R; ys[b] = cy - x * R;
         const side = y * st + z * ct >= 0 ? 1 : 0;
         const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
-        if (this.lines) {
+        if (this.show === 'faces') {
+          // the play head a line; every other meridian a strip of faces back to the one before it (newer)
+          if (b === 0) continue;
+          if (i === 0) { bins[BUCKETS + side].push(xs[b - 1], ys[b - 1], xs[b], ys[b]); continue; }
+          const fl = Math.min(LEVELS - 1, Math.floor(Math.max(lv, mo.bands[b - 1], ms[i - 1].bands[b], ms[i - 1].bands[b - 1]) * LEVELS));
+          bins[(side * AGES + ageBin) * LEVELS + fl].push(xs[b - 1], ys[b - 1], xs[b], ys[b], pxs[b], pys[b], pxs[b - 1], pys[b - 1]);
+        } else if (this.show === 'lines') {
           if (b === 0) continue;
           const k = i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + Math.max(lvBin, Math.min(LEVELS - 1, Math.floor(mo.bands[b - 1] * LEVELS)));
           bins[k].push(xs[b - 1], ys[b - 1], xs[b], ys[b]);
@@ -145,13 +167,17 @@ export class Sphere {
           bins[i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + lvBin].push(xs[b], ys[b], dot * (1 + 1.5 * lv));
         }
       }
+      [xs, pxs] = [pxs, xs]; [ys, pys] = [pys, ys];
     }
     const lw = Math.max(1, R / 220);
     // one bucket as the context's own path (no Path2D made)
-    const put = (q: number[], col: string, width: number) => {
+    const put = (q: number[], col: string, width: number, head = false) => {
       if (!q.length) return;
       g.beginPath();
-      if (this.lines) {
+      if (this.show === 'faces' && !head) {
+        for (let j = 0; j < q.length; j += 8) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); g.lineTo(q[j + 4], q[j + 5]); g.lineTo(q[j + 6], q[j + 7]); g.closePath(); }
+        g.fillStyle = col; g.fill();
+      } else if (this.show !== 'dots') {
         for (let j = 0; j < q.length; j += 4) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); }
         g.strokeStyle = col; g.lineWidth = width; g.stroke();
       } else {
@@ -167,7 +193,7 @@ export class Sphere {
       }
       // the play head
       g.globalAlpha = k;
-      put(bins[BUCKETS + side], c.hot, lw * 2);
+      put(bins[BUCKETS + side], c.hot, lw * 2, true);
     };
     paint(0, 0.35);
     // the body of the sphere between the far side and the near

@@ -4,11 +4,21 @@
  * seconds, a point a moment, x and y picked on the keys below; the newest glows, the past fades. A trail joins the
  * last second so the way the sound moves reads at a glance.
  */
-import { live, theme, screen, FIELDS, type Field } from './analysis';
+import { live, theme, screen, FIELDS, screenHtml, type Field } from './analysis';
+import { module } from '../../src/modules/wbs-module';
 
 export const X_FIELDS: Field[] = ['bright', 'noisy', 'wide', 'zcr'];
 export const Y_FIELDS: Field[] = ['level', 'flux', 'peaky', 'clarity'];
 const KEY = 'xtm.viz.2d';
+
+/** CM-8 2D GRAPHS's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+export const graphsFace = (): string =>
+  module({ model: 'CM-8', does: '2D GRAPHS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '2d' },
+    body: screenHtml('2d'),
+    groups: [
+      { title: 'ACROSS', cols: 4, keys: X_FIELDS.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-x': f } })) },
+      { title: 'UP', cols: 4, keys: Y_FIELDS.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-y': f } })) },
+    ] });
 
 export class Graphs {
   private x: Field = 'bright';

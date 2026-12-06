@@ -6,8 +6,9 @@
  * going clockwise). Below it, the raw block: its rate and length, peak, RMS, crest, DC offset, samples at full
  * scale, and the first sample as it lies in memory (32-bit float, little-endian bytes).
  */
-import { live, theme, screen } from './analysis';
+import { live, theme, screen, screenHtml } from './analysis';
 import { putText } from '../../src/modules/visible-loop';
+import { module } from '../../src/modules/wbs-module';
 
 const SPOKES = 360;
 export const ROWS: { id: string; label: string; title: string }[] = [
@@ -20,6 +21,12 @@ export const ROWS: { id: string; label: string; title: string }[] = [
   { id: 'hex', label: 'HEX', title: 'The first sample as it lies in memory: 32-bit float, little-endian bytes' },
 ];
 const db = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) : '-inf');
+
+/** CM-12 EXAMINER's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+export const examinerFace = (): string =>
+  module({ model: 'CM-12', does: 'EXAMINER', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
+    body: screenHtml('examiner') + `<div class="wbs-lines viz-fields">${ROWS.map((r) =>
+      `<div class="wbs-line" title="${r.title}"><b>${r.label}</b><span data-viz-row="${r.id}"></span></div>`).join('')}</div>` });
 
 export class Examiner {
   private cells = new Map<string, HTMLElement>();

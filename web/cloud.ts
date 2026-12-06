@@ -5,8 +5,9 @@
  * needs to be able to pick the axis"; BRIGHT, LOUD, NOISY at first). Drag to turn it; let go and it turns slowly on
  * its own. The newest glows; the past fades and shrinks.
  */
-import { live, theme, screen, view3, orbit, FIELDS, type Field } from './analysis';
+import { live, theme, screen, view3, orbit, FIELDS, screenHtml, type Field } from './analysis';
 import { X_FIELDS, Y_FIELDS } from './graphs';
+import { module } from '../../src/modules/wbs-module';
 
 export { X_FIELDS, Y_FIELDS };
 export const Z_FIELDS: Field[] = ['noisy', 'wide', 'flux', 'clarity'];
@@ -14,6 +15,12 @@ const KEY = 'xtm.viz.3d';
 
 const EDGES: [number, number][] = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
 const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+
+/** CM-9 3D CLOUD's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+export const cloudFace = (): string =>
+  module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
+    groups: ([['x', 'ACROSS', X_FIELDS], ['y', 'UP', Y_FIELDS], ['z', 'DEPTH', Z_FIELDS]] as const).map(([a, title, fs]) =>
+      ({ title, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } })) })) });
 
 export class Cloud {
   private o;

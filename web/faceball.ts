@@ -11,7 +11,8 @@
  * becomes a pentagon, each of its 30 edges two vertices: 60), and the edges are the pairs at the shortest
  * distance (90). V − E + F = 60 − 90 + 32 = 2.
  */
-import { live, theme, screen, view3, orbit, PITCHES } from './analysis';
+import { live, theme, screen, view3, orbit, PITCHES, screenHtml } from './analysis';
+import { module } from '../../src/modules/wbs-module';
 
 type V3 = [number, number, number];
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -46,6 +47,10 @@ function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
 const SOLID = solid();
 /** pitch class → its pentagon (C, G, D, A … round the fifths) */
 const FACE_OF = Array.from({ length: 12 }, (_, pc) => SOLID.pentagons[(pc * 7) % 12]);
+
+/** CM-10 4D FACE BALL's face (docs/MODULE-CONTRACT.md): its screen. */
+export const faceBallFace = (): string =>
+  module({ model: 'CM-10', does: '4D FACE BALL', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': '4d' }, body: screenHtml('4d') });
 
 export class FaceBall {
   private o;

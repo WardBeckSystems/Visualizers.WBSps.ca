@@ -28,6 +28,10 @@ whatever the XTM meters (sound card, browser tab or an MXL flow from the TAP). T
 | **CM-11 5D VECTORS** | 2 | LOUD, BRIGHT, NOISY, FLUX and WIDE on five parallel axes, a line a moment, the last 3 s |
 | **CM-12 EXAMINER** | 2 | the last second round a ring (the Examiner's radial waveform: each spoke the peak out and in of its slice) and the raw block: rate, length, peak, RMS, crest, DC, samples at full scale, the first sample's bytes |
 
+One file per module in `web/`, its face and its drawing: `sphere.ts` (CM-13), `graphs.ts` (CM-8), `cloud.ts` (CM-9),
+`faceball.ts` (CM-10), `multivector.ts` (CM-11), `examiner.ts` (CM-12); what they share (the measures, the screen) in
+`analysis.ts`; `index.ts` puts them in the rack.
+
 The model numbers go on from SCANALYZERS' CM-1 … CM-7 (CM = Code Module, a software-only module). The screens wear
 the theme's lamp-lit meter face, like SCANALYZERS' windows (`--viz-*`: the default in `web/visualizers.css`, the
 other themes in the XTM's `css/themes/<theme>.css`).

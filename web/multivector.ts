@@ -5,10 +5,15 @@
  * Where the lines bunch the sound is steady; where they fan out it is changing. The Scanalyzer retired its 5D tile
  * because nothing drew five dimensions (its README); this one does.
  */
-import { live, theme, screen, FIELDS, type Field } from './analysis';
+import { live, theme, screen, FIELDS, screenHtml, type Field } from './analysis';
+import { module } from '../../src/modules/wbs-module';
 
 export const AXES: Field[] = ['level', 'bright', 'noisy', 'flux', 'wide'];
 const SHOW = 72; // moments: 3 s
+
+/** CM-11 5D VECTORS's face (docs/MODULE-CONTRACT.md): its screen. */
+export const multiVectorFace = (): string =>
+  module({ model: 'CM-11', does: '5D VECTORS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '5d' }, body: screenHtml('5d') });
 
 export class MultiVector {
   constructor(private cv: HTMLCanvasElement) {

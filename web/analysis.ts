@@ -234,6 +234,9 @@ function box(cv: HTMLCanvasElement): [number, number] {
   return b;
 }
 
+/** A module's screen: the canvas `id` draws on, behind the meter glass. */
+export const screenHtml = (id: string) => `<div class="wbs-mod-meter viz-screen"><canvas data-viz="${id}" role="img"></canvas></div>`;
+
 export function screen(cv: HTMLCanvasElement, c: Ink): { g: CanvasRenderingContext2D; w: number; h: number } | null {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const [bw, bh] = box(cv);

@@ -16,7 +16,8 @@
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
  * The choices are remembered (HOLD is not).
  */
-import { live, BANDS, HZ, theme, screen, type Ink, type Moment } from './analysis';
+import { live, BANDS, HZ, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
+import { module } from '../../src/modules/wbs-module';
 
 const COLS = 160;            // meridians: the last 6.7 s
 const HEAD = Math.PI / 4;    // where the newest meridian is at first: 45° right of the front (dragged elsewhere, kept)
@@ -52,6 +53,21 @@ const colour = (stops: Stops, v: number): string => {
   const f = Math.max(0, Math.min(1, (v - a0) / (a1 - a0)));
   return `rgb(${Math.round(r0 + (r1 - r0) * f)}, ${Math.round(g0 + (g1 - g0) * f)}, ${Math.round(b0 + (b1 - b0) * f)})`;
 };
+
+/** CM-13 SPHERE's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+export const sphereFace = (): string =>
+  module({ model: 'CM-13', does: 'SPHERE', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere'),
+    groups: [
+      { title: 'SHOW', cols: 5, keys: [
+        { label: 'HOLD', title: 'Freeze the picture (it keeps turning) to look all round it; again to go live', attrs: { 'data-viz-sphere': 'hold' } },
+        { label: 'DOTS', title: 'Each band a point', attrs: { 'data-viz-sphere': 'show:dots' } },
+        { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attrs: { 'data-viz-sphere': 'show:lines' } },
+        { label: 'FACES', title: 'The surface between the moments filled, coloured by how loud', attrs: { 'data-viz-sphere': 'show:faces' } },
+        { label: 'CLEAR', title: 'Blank the sphere; it fills again from now', attrs: { 'data-viz-sphere': 'clear' } },
+      ] },
+      { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
+      { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
+    ] });
 
 export class Sphere {
   private hold = false;

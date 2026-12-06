@@ -18,3 +18,14 @@
 .viz-fields .wbs-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 5px; }
 .viz-fields .wbs-line b { font-weight: 800; }
 .viz-fields .wbs-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The keys hidden in the bottom screw (web/index.ts settingsScrews; user, 2026-12-06): put away until the screw under
+   the module's name is pressed, the screen filling the face meanwhile; the screw is the module's own, a button */
+.viz-mod:has(> .viz-cfg-screw) { --wbs-screw-b: none; }
+.viz-mod:not(.viz-cfg-open) > .wbs-mod-grp { display: none; }
+.viz-mod > .viz-cfg-screw {
+  position: absolute; z-index: 5; left: 50%; bottom: 5px; width: 16px; height: 16px; margin: 0 0 0 -8px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--wbs-screw) center / 12px 12px no-repeat; transition: box-shadow 0.15s ease;
+}
+.viz-mod > .viz-cfg-screw:hover, .viz-mod > .viz-cfg-screw:focus-visible { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c); outline: none; }
+.viz-mod.viz-cfg-open > .viz-cfg-screw { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c), 0 0 8px var(--wbs-legend, #ea580c); }

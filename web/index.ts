@@ -24,6 +24,29 @@ function markup(): string {
   return [sphereFace(), graphsFace(), cloudFace(), faceBallFace(), multiVectorFace(), examinerFace()].join('');
 }
 
+/**
+ * The keys hidden in the bottom screw (user, 2026-12-06: "all this shows up when you press the bottom screw"): a
+ * module's key groups (SHOW / HEAT / EXAG / SPEED, ACROSS / UP / DEPTH …) are put away, the screen filling the face;
+ * a press on the screw under the module's name brings them out, another puts them away (as the racks' RECEIVER).
+ */
+function settingsScrews(mods: HTMLElement[]): void {
+  for (const m of mods) {
+    if (!m.querySelector(':scope > .wbs-mod-grp')) continue;
+    const name = m.querySelector('.wbs-mod-does')?.textContent?.trim() || m.dataset.vizMod || '';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'viz-cfg-screw';
+    b.title = `${name}: its keys (press again to put them away)`;
+    b.setAttribute('aria-label', `${name} keys`);
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => {
+      const open = m.classList.toggle('viz-cfg-open');
+      b.setAttribute('aria-expanded', String(open));
+    });
+    m.append(b);
+  }
+}
+
 /** Build the six modules and put them after `after` (the data tab's eye). */
 export function mountVisualizers(after: Element): HTMLElement[] {
   const t = document.createElement('template');
@@ -38,5 +61,6 @@ export function mountVisualizers(after: Element): HTMLElement[] {
   new FaceBall(cv('4d'));
   new MultiVector(cv('5d'));
   new Examiner(at('examiner'), cv('examiner'));
+  settingsScrews(mods);
   return mods;
 }

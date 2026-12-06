@@ -11,7 +11,7 @@
  * becomes a pentagon, each of its 30 edges two vertices: 60), and the edges are the pairs at the shortest
  * distance (90). V − E + F = 60 − 90 + 32 = 2.
  */
-import { live, theme, screen, view3, orbit, PITCHES, screenHtml } from './analysis';
+import { live, RECENT, theme, screen, view3, orbit, PITCHES, screenHtml } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
 type V3 = [number, number, number];
@@ -86,10 +86,10 @@ export class FaceBall {
     g.globalAlpha = 1; g.fillStyle = c.grid; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = `700 ${Math.round(w / 24)}px ui-monospace, monospace`;
     FACE_OF.forEach((f, pc) => { const p = P(f); if (p[2] > 0.1) g.fillText(PITCHES[pc], p[0], p[1]); });
-    const ms = live.moments, n = ms.length;
+    const ms = live.moments, o = Math.max(0, ms.length - RECENT), n = ms.length - o;
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < n; i++) {
-      const m = ms[i];
+      const m = ms[o + i];
       if (!m.live) continue;
       const free: V3 = [(m.bright * 2 - 1) * 0.5, (m.level * 2 - 1) * 0.5, (m.noisy * 2 - 1) * 0.5];
       const f = FACE_OF[m.pc];

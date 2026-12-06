@@ -20,7 +20,12 @@ import { onShown, isShown, ShownFrames } from '../../src/modules/visible-loop';
 export const N = 2048;
 export const BANDS = 96;
 export const HZ = 24;
-export const KEEP = HZ * 10;
+/** moments kept: 30 s, so CM-13 at a quarter speed still goes all the way round (160 meridians × 4) */
+export const KEEP = HZ * 30;
+/** the moments most visualizers show: the last 10 s (CM-13 alone reaches further back) */
+export const RECENT = HZ * 10;
+/** at most this many moments caught up in one frame (back from off screen) */
+const CATCH_UP = HZ * 10;
 const F_LO = 30, F_HI = 16000;
 const DB_LO = -96, DB_HI = -12;
 
@@ -114,7 +119,7 @@ class Live {
 
   private frame(now: number): void {
     if (!this.last) this.last = now;
-    this.due = Math.min(this.due + ((now - this.last) / 1000) * HZ, KEEP);
+    this.due = Math.min(this.due + ((now - this.last) / 1000) * HZ, CATCH_UP);
     this.last = now;
     while (this.due >= 1) { this.moment(now); this.due -= 1; }
     this.draws.forEach((fn, el) => { if (isShown(el)) fn(now); });

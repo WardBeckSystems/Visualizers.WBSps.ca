@@ -14,12 +14,14 @@
  *   HEAT  INK (light ink) or a heat scale, all on the black screen (user: "on a black background … not the sunrise"): SUN (the Scanalyzer's Sunset), FIRE,
  *         ICE, GREY
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
+ *   SPEED how fast it turns: FULL (a meridian a moment), 1/2 or 1/4 (a meridian every 2nd or 4th moment;
+ *         user, 2026-12-06: "need to slow it down … 1/2 speed and 1/4 speed")
  * The choices are remembered (HOLD is not).
  */
 import { live, BANDS, HZ, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
-const COLS = 160;            // meridians: the last 6.7 s
+const COLS = 160;            // meridians: the last 6.7 s at FULL, 13 s at 1/2, 27 s at 1/4
 const HEAD = Math.PI / 4;    // where the newest meridian is at first: 45° right of the front (dragged elsewhere, kept)
 const TILT = 0.42;           // the north pole leans toward the viewer at first (radians)
 const LEVELS = 12;           // colour steps by level
@@ -42,6 +44,8 @@ export const HEATS: { id: string; label: string; title: string; stops?: Stops }[
     stops: [[0, 70, 70, 70], [1, 255, 255, 255]] },
 ];
 export const EXAGS = [1, 2, 4, 8];
+/** SPEED: moments a meridian (1 full, 2 half, 4 quarter) */
+export const SLOWS = [1, 2, 4];
 const SHOWS = ['dots', 'lines', 'faces'] as const;
 type Show = typeof SHOWS[number];
 const EXAG_STEP = 0.14;      // radii a full-scale band stands out, a step of EXAG
@@ -67,6 +71,7 @@ export const sphereFace = (): string =>
       ] },
       { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
       { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
+      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: x === 1 ? 'FULL' : `1/${x}`, title: x === 1 ? 'Turn at full speed: a meridian a moment' : `Turn at 1/${x} speed: a meridian every ${x === 2 ? '2nd' : '4th'} moment`, attrs: { 'data-viz-sphere': `slow:${x}` } })) },
     ] });
 
 export class Sphere {
@@ -77,6 +82,10 @@ export class Sphere {
   private since = -Infinity;
   private heat = 'ink';
   private exag = 4;
+  /** SPEED: moments a meridian */
+  private slow = 1;
+  /** the meridians drawn live, newest first (kept, not made each frame) */
+  private ms: Moment[] = [];
   /** the moments held, newest first, and how far the sphere has turned since */
   private held: Moment[] = [];
   private turn = 0;
@@ -103,6 +112,7 @@ export class Sphere {
       if (SHOWS.includes(s.show)) this.show = s.show; else if (s.lines) this.show = 'lines';
       if (HEATS.some((h) => h.id === s.heat)) this.heat = s.heat;
       if (EXAGS.includes(s.exag)) this.exag = s.exag;
+      if (SLOWS.includes(s.slow)) this.slow = s.slow;
       if (Number.isFinite(s.head)) this.head = s.head;
     } catch {}
     mod.addEventListener('click', (e) => {
@@ -111,7 +121,7 @@ export class Sphere {
       const [what, v] = k.dataset.vizSphere!.split(':');
       if (what === 'hold') {
         this.hold = !this.hold;
-        if (this.hold) { const ms = live.moments.filter((m) => m.t > this.since); this.held = ms.slice(-COLS).reverse(); this.turn = live.due; }
+        if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); }
       } else if (what === 'clear') {
         // a blank sphere, filled again from now (the other visualizers keep their history)
         const ms = live.moments;
@@ -120,7 +130,8 @@ export class Sphere {
       } else if (what === 'show') this.show = v as Show;
       else if (what === 'heat') this.heat = v;
       else if (what === 'exag') this.exag = Number(v);
-      try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, head: this.head })); } catch {}
+      else if (what === 'slow') { this.slow = Number(v); if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); } }
+      this.save();
       this.keys();
     });
     this.keys();
@@ -159,7 +170,7 @@ export class Sphere {
       else { this.yaw += dx * 0.01; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy * 0.01)); }
     });
     const up = () => {
-      if (mode === 'head') try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, head: this.head })); } catch {}
+      if (mode === 'head') this.save();
       mode = '';
       cv.style.cursor = 'grab';
     };
@@ -168,11 +179,26 @@ export class Sphere {
     cv.addEventListener('dblclick', () => { this.head = HEAD; this.yaw = 0; this.pitch = TILT; up(); });
   }
 
+  private save(): void {
+    try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head })); } catch {}
+  }
+
+  /** this.ms = the live meridians, newest first: every `slow`th moment (fixed by its count, so they don't shuffle)
+   * since CLEAR; returns how far round the newest has gone toward the next (in meridians) */
+  private pick(): number {
+    const all = live.moments, d = this.slow, ms = this.ms;
+    ms.length = 0;
+    if (!all.length) return live.due / d;
+    const newest = live.made - 1, off = newest % d;
+    for (let k = all.length - 1 - off; k >= 0 && ms.length < COLS && all[k].t > this.since; k -= d) ms.push(all[k]);
+    return (off + live.due) / d;
+  }
+
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
       const [what, v] = k.dataset.vizSphere!.split(':');
       const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'show' ? this.show === v
-        : what === 'heat' ? this.heat === v : this.exag === Number(v);
+        : what === 'heat' ? this.heat === v : what === 'slow' ? this.slow === Number(v) : this.exag === Number(v);
       k.classList.toggle('active', on);
       k.setAttribute('aria-pressed', String(on));
     });
@@ -190,8 +216,8 @@ export class Sphere {
     const body = c.bg;
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;
-    if (this.hold) { this.turn += dt * HZ; ms = this.held; spin = this.turn; }
-    else { const all = live.moments; ms = []; for (let i = all.length - 1; i >= Math.max(0, all.length - COLS) && all[i].t > this.since; i--) ms.push(all[i]); spin = live.due; }
+    if (this.hold) { this.turn += (dt * HZ) / this.slow; ms = this.held; spin = this.turn; }
+    else { spin = this.pick(); ms = this.ms; }
 
     const lift = EXAG_STEP * this.exag;
     const R = 1.1 * Math.min(w, h) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05)

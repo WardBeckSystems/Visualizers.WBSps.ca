@@ -5,7 +5,7 @@
  * needs to be able to pick the axis"; BRIGHT, LOUD, NOISY at first). Drag to turn it; let go and it turns slowly on
  * its own. The newest glows; the past fades and shrinks.
  */
-import { live, theme, screen, view3, orbit, FIELDS, screenHtml, type Field } from './analysis';
+import { live, RECENT, theme, screen, view3, orbit, FIELDS, screenHtml, type Field } from './analysis';
 import { X_FIELDS, Y_FIELDS } from './graphs';
 import { module } from '../../src/modules/wbs-module';
 
@@ -77,10 +77,10 @@ export class Cloud {
     const lab = (t: string, x: number, y: number, z: number) => { const p = P(x, y, z); g.fillText(t, p[0], p[1]); };
     const { x: fx, y: fy, z: fz } = this.ax;
     lab(FIELDS[fx].label, 0, -1.25, 1); lab(FIELDS[fy].label, -1.25, 0, 1); lab(FIELDS[fz].label, 1.25, -1, 0);
-    const ms = live.moments, n = ms.length;
+    const ms = live.moments, o = Math.max(0, ms.length - RECENT), n = ms.length - o;
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < n; i++) {
-      const m = ms[i];
+      const m = ms[o + i];
       if (!m.live) continue;
       const p = P(m[fx] * 2 - 1, m[fy] * 2 - 1, m[fz] * 2 - 1);
       pts.push([p[0], p[1], p[2], (n - 1 - i) / n]);

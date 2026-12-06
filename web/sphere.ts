@@ -14,14 +14,15 @@
  *   HEAT  INK (light ink) or a heat scale, all on the black screen (user: "on a black background … not the sunrise"): SUN (the Scanalyzer's Sunset), FIRE,
  *         ICE, GREY
  *   EXAG  how far a full-scale band stands out: × 1 … × 8
- *   SPEED how fast it turns: FULL (a meridian a moment), 1/2 or 1/4 (a meridian every 2nd or 4th moment;
- *         user, 2026-12-06: "need to slow it down … 1/2 speed and 1/4 speed")
+ *   SPEED how fast it turns: FULL, 1/2 or 1/4. Every moment is still a meridian; slower, they sit closer together
+ *         and a turn holds 2 or 4 times as many: a finer picture (user, 2026-12-06: "the capturing should be the
+ *         same speed its the rotation that slows down making a higher resolution more details graph")
  * The choices are remembered (HOLD is not).
  */
 import { live, BANDS, HZ, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
-const COLS = 160;            // meridians: the last 6.7 s at FULL, 13 s at 1/2, 27 s at 1/4
+const COLS = 160;            // meridians a turn at FULL (6.7 s); × 2 at 1/2 (13 s), × 4 at 1/4 (27 s)
 const HEAD = Math.PI / 4;    // where the newest meridian is at first: 45° right of the front (dragged elsewhere, kept)
 const TILT = 0.42;           // the north pole leans toward the viewer at first (radians)
 const LEVELS = 12;           // colour steps by level
@@ -44,7 +45,7 @@ export const HEATS: { id: string; label: string; title: string; stops?: Stops }[
     stops: [[0, 70, 70, 70], [1, 255, 255, 255]] },
 ];
 export const EXAGS = [1, 2, 4, 8];
-/** SPEED: moments a meridian (1 full, 2 half, 4 quarter) */
+/** SPEED: how many times slower it turns (1 full, 2 half, 4 quarter); a turn holds COLS × this meridians */
 export const SLOWS = [1, 2, 4];
 const SHOWS = ['dots', 'lines', 'faces'] as const;
 type Show = typeof SHOWS[number];
@@ -71,7 +72,7 @@ export const sphereFace = (): string =>
       ] },
       { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
       { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
-      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: x === 1 ? 'FULL' : `1/${x}`, title: x === 1 ? 'Turn at full speed: a meridian a moment' : `Turn at 1/${x} speed: a meridian every ${x === 2 ? '2nd' : '4th'} moment`, attrs: { 'data-viz-sphere': `slow:${x}` } })) },
+      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: x === 1 ? 'FULL' : `1/${x}`, title: x === 1 ? 'Turn at full speed' : `Turn at 1/${x} speed: the moments ${x} times closer together, a finer picture`, attrs: { 'data-viz-sphere': `slow:${x}` } })) },
     ] });
 
 export class Sphere {
@@ -82,7 +83,7 @@ export class Sphere {
   private since = -Infinity;
   private heat = 'ink';
   private exag = 4;
-  /** SPEED: moments a meridian */
+  /** SPEED: how many times slower it turns */
   private slow = 1;
   /** the meridians drawn live, newest first (kept, not made each frame) */
   private ms: Moment[] = [];
@@ -183,15 +184,13 @@ export class Sphere {
     try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head })); } catch {}
   }
 
-  /** this.ms = the live meridians, newest first: every `slow`th moment (fixed by its count, so they don't shuffle)
-   * since CLEAR; returns how far round the newest has gone toward the next (in meridians) */
+  /** this.ms = the live meridians, newest first, a turn's worth (COLS × SPEED) since CLEAR; returns how far the
+   * newest has gone toward the next (in meridians) */
   private pick(): number {
-    const all = live.moments, d = this.slow, ms = this.ms;
+    const all = live.moments, ms = this.ms, cols = COLS * this.slow;
     ms.length = 0;
-    if (!all.length) return live.due / d;
-    const newest = live.made - 1, off = newest % d;
-    for (let k = all.length - 1 - off; k >= 0 && ms.length < COLS && all[k].t > this.since; k -= d) ms.push(all[k]);
-    return (off + live.due) / d;
+    for (let k = all.length - 1; k >= 0 && ms.length < cols && all[k].t > this.since; k--) ms.push(all[k]);
+    return live.due;
   }
 
   private keys(): void {
@@ -216,7 +215,7 @@ export class Sphere {
     const body = c.bg;
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;
-    if (this.hold) { this.turn += (dt * HZ) / this.slow; ms = this.held; spin = this.turn; }
+    if (this.hold) { this.turn += dt * HZ; ms = this.held; spin = this.turn; }
     else { spin = this.pick(); ms = this.ms; }
 
     const lift = EXAG_STEP * this.exag;
@@ -229,12 +228,13 @@ export class Sphere {
     for (const b of bins) b.length = 0;
     const dot = Math.max(1, R / 110);
     let { xs, ys, pxs, pys } = this;
-    const n = Math.min(COLS, ms.length);
+    const cols = COLS * this.slow;
+    const n = Math.min(cols, ms.length);
     for (let i = 0; i < n; i++) {
       const mo = ms[i];
-      const lon = this.head - ((i + spin) / COLS) * 2 * Math.PI;
+      const lon = this.head - ((i + spin) / cols) * 2 * Math.PI;
       const cl = Math.cos(lon), sl = Math.sin(lon);
-      const ageBin = Math.min(AGES - 1, Math.floor((i / COLS) * AGES));
+      const ageBin = Math.min(AGES - 1, Math.floor((i / cols) * AGES));
       for (let b = 0; b < BANDS; b++) {
         const lv = mo.bands[b];
         const r = 1 + lift * lv * lv;

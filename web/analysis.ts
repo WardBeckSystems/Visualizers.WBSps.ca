@@ -20,8 +20,9 @@ import { onShown, isShown, ShownFrames } from '../../src/modules/visible-loop';
 export const N = 2048;
 export const BANDS = 96;
 export const HZ = 24;
-/** moments kept: 30 s, so CM-13 at a quarter speed still goes all the way round (160 meridians × 4) */
-export const KEEP = HZ * 30;
+/** moments kept: 40 s, so CM-13 at a quarter speed still goes all the way round (160 meridians × 4) and CM-8/9 at
+ *  1/4 show their 40 s */
+export const KEEP = HZ * 40;
 /** the moments most visualizers show: the last 10 s (CM-13 alone reaches further back) */
 export const RECENT = HZ * 10;
 /** at most this many moments caught up in one frame (back from off screen) */
@@ -60,6 +61,27 @@ export function fft(re: Float32Array, im: Float32Array): void {
   }
 }
 
+/** SPEED, on CM-8, CM-9 and CM-13 (user, 2026-12-06: "high speed LONG TERM CAPTURE AND 1/360 SPEED", "ditto this
+ *  histogram"): how many times slower than FULL; ×4 and ×2 faster, 1/2 and 1/4 slower, all of the moments; LONG is a
+ *  second a moment, out of live.seconds (a second a degree on the sphere, a point a second on the graphs) */
+export const LONG = 360;
+export const SLOWS = [0.25, 0.5, 1, 2, 4, LONG];
+export const slowLabel = (x: number) => (x < 1 ? `\u00d7${1 / x}` : x === 1 ? 'FULL' : `1/${x}`);
+/** How long a scatter of `slow` reaches back, in words */
+export const spanWords = (slow: number) => (slow === LONG ? 'five minutes, a point a second' : `${Math.round(10 * slow * 10) / 10} s`);
+/** The SPEED keys of a scatter (CM-8, CM-9): `data-viz-slow` */
+export const speedGroup = () => ({ title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: slowLabel(x),
+  title: x === LONG ? 'Long term: a point a second (its mean), the last five minutes' : `The last ${spanWords(x)}`, attrs: { 'data-viz-slow': String(x) } as Record<string, string> })) });
+/** the long buffer: a moment a second, none older than five minutes (five-minute history) */
+export const SEC_MS = 1000;
+const LONG_KEEP_MS = 5 * 60 * 1000;
+/** The moments a scatter of `slow` shows, oldest first: FULL the last 10 s, ×2 5 s … 1/4 40 s; LONG the seconds */
+export const span = (slow: number): Moment[] => {
+  if (slow === LONG) return live.filling ? [...live.seconds, live.filling] : live.seconds;
+  const ms = live.moments, n = Math.round(RECENT * slow);
+  return ms.length > n ? ms.slice(ms.length - n) : ms;
+};
+
 const clamp01 = (v: number) => (v > 1 ? 1 : v > 0 ? v : 0);
 type Draw = (now: number) => void;
 
@@ -80,6 +102,15 @@ class Live {
   made = 0;
   /** a fraction of the next moment due (smooth motion between moments) */
   due = 0;
+  /** the long buffer (SPEED 1/360), oldest first: a moment a second, each band the second's loudest, the rest its
+   *  mean; `filling` the one filling. Folded at low priority (user: "the 1/360 can be delayed less priority"): once a
+   *  second, when the browser is idle */
+  readonly seconds: Moment[] = [];
+  filling: Moment | null = null;
+  private folded = -Infinity;
+  private foldN = 0;
+  private foldDue = 0;
+  private foldAsked = false;
   private last = 0;
   private re = new Float32Array(N);
   private im = new Float32Array(N);
@@ -122,7 +153,33 @@ class Live {
     this.due = Math.min(this.due + ((now - this.last) / 1000) * HZ, CATCH_UP);
     this.last = now;
     while (this.due >= 1) { this.moment(now); this.due -= 1; }
+    if (now >= this.foldDue && !this.foldAsked) {
+      this.foldAsked = true;
+      const go = () => { this.foldAsked = false; this.foldDue = performance.now() + SEC_MS; this.fold(performance.now()); };
+      if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2 * SEC_MS }); else setTimeout(go, 50);
+    }
     this.draws.forEach((fn, el) => { if (isShown(el)) fn(now); });
+  }
+
+  /** the moments made since into seconds; a second closed goes on the buffer; older than five minutes dropped */
+  private fold(now: number): void {
+    const all = this.moments;
+    let k = all.length - 1;
+    while (k >= 0 && all[k].t > this.folded) k--;
+    for (k++; k < all.length; k++) {
+      const m = all[k];
+      this.folded = m.t;
+      let s = this.filling;
+      if (s && m.t - s.t >= SEC_MS) { this.seconds.push(s); s = this.filling = null; }
+      if (!s) { this.filling = { ...m, bands: new Float32Array(m.bands) }; this.foldN = 1; continue; }
+      const n = ++this.foldN, b = s.bands;
+      for (let i = 0; i < BANDS; i++) if (m.bands[i] > b[i]) b[i] = m.bands[i];
+      for (const f of SCALARS) s[f] += (m[f] - s[f]) / n;
+      if (m.live && !s.live) { s.live = true; s.pc = m.pc; }
+    }
+    let old = 0;
+    while (old < this.seconds.length && now - this.seconds[old].t > LONG_KEEP_MS) old++;
+    if (old) this.seconds.splice(0, old);
   }
 
   private moment(now: number): void {
@@ -197,6 +254,7 @@ export const live = new Live();
 
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
+const SCALARS = ['level', 'bright', 'noisy', 'flux', 'wide', 'zcr', 'peaky', 'clarity'] as const;
 export type Field = 'level' | 'bright' | 'noisy' | 'flux' | 'wide' | 'zcr' | 'peaky' | 'clarity';
 /** Each field's short name on a key or an axis, and what it means in its tooltip. */
 export const FIELDS: Record<Field, { label: string; title: string }> = {

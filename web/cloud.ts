@@ -1,11 +1,11 @@
 /*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
 /**
- * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds as a
+ * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds (SPEED, as CM-8) as a
  * cloud in a turning cube, a point a moment: across, up and in depth what the keys pick (user, 2026-12-05: "the cloud
  * needs to be able to pick the axis"; BRIGHT, LOUD, NOISY at first). Drag to turn it; let go and it turns slowly on
  * its own. The newest glows; the past fades and shrinks.
  */
-import { live, RECENT, theme, screen, view3, orbit, FIELDS, screenHtml, type Field } from './analysis';
+import { live, theme, screen, view3, orbit, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
 import { X_FIELDS, Y_FIELDS } from './graphs';
 import { module } from '../../src/modules/wbs-module';
 
@@ -20,11 +20,12 @@ const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 :
 export const cloudFace = (): string =>
   module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
     groups: ([['x', 'ACROSS', X_FIELDS], ['y', 'UP', Y_FIELDS], ['z', 'DEPTH', Z_FIELDS]] as const).map(([a, title, fs]) =>
-      ({ title, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } })) })) });
+      ({ title: title as string, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } as Record<string, string> })) })).concat(speedGroup()) });
 
 export class Cloud {
   private o;
   private last = 0;
+  private slow = 1;
   private ax: Record<'x' | 'y' | 'z', Field> = { x: 'bright', y: 'level', z: 'noisy' };
 
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
@@ -34,13 +35,14 @@ export class Cloud {
       if (X_FIELDS.includes(s.x)) this.ax.x = s.x;
       if (Y_FIELDS.includes(s.y)) this.ax.y = s.y;
       if (Z_FIELDS.includes(s.z)) this.ax.z = s.z;
+      if (SLOWS.includes(s.slow)) this.slow = s.slow;
     } catch {}
     mod.addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-3d]');
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-3d], [data-viz-slow]');
       if (!k) return;
-      const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
-      this.ax[a] = f;
-      try { localStorage.setItem(KEY, JSON.stringify(this.ax)); } catch {}
+      if (k.dataset.vizSlow) this.slow = Number(k.dataset.vizSlow);
+      else { const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field]; this.ax[a] = f; }
+      try { localStorage.setItem(KEY, JSON.stringify({ ...this.ax, slow: this.slow })); } catch {}
       this.keys();
     });
     this.keys();
@@ -48,6 +50,11 @@ export class Cloud {
   }
 
   private keys(): void {
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((k) => {
+      const on = Number(k.dataset.vizSlow) === this.slow;
+      k.classList.toggle('active', on);
+      k.setAttribute('aria-pressed', String(on));
+    });
     this.mod.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((k) => {
       const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
       const on = this.ax[a] === f;
@@ -55,7 +62,7 @@ export class Cloud {
       k.setAttribute('aria-pressed', String(on));
     });
     const { x, y, z } = this.ax;
-    this.cv.title = `The last 10 s as a cloud, a point a moment: across, ${FIELDS[x].title}; up, ${FIELDS[y].title}; in depth, ${FIELDS[z].title}. Drag to turn it`;
+    this.cv.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[x].title}; up, ${FIELDS[y].title}; in depth, ${FIELDS[z].title}. Drag to turn it`;
   }
 
   private draw(now: number): void {
@@ -77,7 +84,7 @@ export class Cloud {
     const lab = (t: string, x: number, y: number, z: number) => { const p = P(x, y, z); g.fillText(t, p[0], p[1]); };
     const { x: fx, y: fy, z: fz } = this.ax;
     lab(FIELDS[fx].label, 0, -1.25, 1); lab(FIELDS[fy].label, -1.25, 0, 1); lab(FIELDS[fz].label, 1.25, -1, 0);
-    const ms = live.moments, o = Math.max(0, ms.length - RECENT), n = ms.length - o;
+    const ms = span(this.slow), o = 0, n = ms.length;
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < n; i++) {
       const m = ms[o + i];

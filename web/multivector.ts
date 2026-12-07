@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /**
  * CM-11 5D VECTORS (VISUALIZER.5D-MultiVector): five measures of each moment at once, on five parallel axes
  * (LOUD, BRIGHT, NOISY, FLUX, WIDE), a line a moment across them; the last three seconds, the newest glowing.

@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /* VISUALIZERS (web/index.ts): each module a screen as wide as the face less 10 %, filling what its keys leave.
    The screen is black glass in every theme (--viz-screen*); the bezel round it follows the theme (css/themes/<theme>.css). */
 .viz-mod {

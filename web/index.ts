@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /**
  * VISUALIZERS: the Scanalyzer suite's visualizers (stage 08_VISUALIZERS) as modules in the XTM's data tab, live on
  * what the XTM meters. VISUALIZER.Like.audio's viewers draw records a host hands them; here every record is a

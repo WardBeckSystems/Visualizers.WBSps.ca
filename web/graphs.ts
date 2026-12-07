@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /**
  * CM-8 2D GRAPHS (VISUALIZER.2D-Graphs, after VISUALIZER.Like.audio's Scatter2D): a scatter of the last ten
  * seconds (SPEED: ×4 2.5 s … 1/4 40 s, or 1/360 five minutes a point a second), a point a moment, x and y picked on the keys below; the newest glows, the past fades. A trail joins the

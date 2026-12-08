@@ -20,9 +20,14 @@
  *         (five-minute history), so the last 60° stays dark. The others: FULL, 1/2 or 1/4. Every moment is still a meridian; slower, they sit closer together
  *         and a turn holds 2 or 4 times as many: a finer picture (user, 2026-12-06: "the capturing should be the
  *         same speed its the rotation that slows down making a higher resolution more details graph")
+ *         1/16 and 1/32 too (user, 2026-12-08), a turn 107 s and 213 s; drawn ten times a second there (it hardly moves)
+ *         unless it is being dragged
+ *   TREBLE N or S: the treble at the north pole or the south (user, 2026-12-08: "treble north / south")
+ *   POP   the screen full screen (user, 2026-12-08: "a pop out that is full screen"); Esc or POP again to come back
+ * The bass bands come from a 4096-point FFT, twice the rest (analysis.ts BASS_N).
  * The choices are remembered (HOLD is not).
  */
-import { live, BANDS, HZ, LONG, SLOWS, SEC_MS, slowLabel, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
+import { live, BANDS, HZ, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
 const COLS = 160;            // meridians a turn at FULL (6.7 s); × 2 at 1/2 (13 s), × 4 at 1/4 (27 s)
@@ -69,12 +74,17 @@ const colour = (stops: Stops, v: number): string => {
 export const sphereFace = (): string =>
   module({ model: 'CM-13', does: 'SPHERE', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere'),
     groups: [
-      { title: 'SHOW', cols: 5, keys: [
+      { title: 'SHOW', cols: 6, keys: [
         { label: 'HOLD', title: 'Freeze the picture (it keeps turning) to look all round it; again to go live', attrs: { 'data-viz-sphere': 'hold' } },
         { label: 'DOTS', title: 'Each band a point', attrs: { 'data-viz-sphere': 'show:dots' } },
         { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attrs: { 'data-viz-sphere': 'show:lines' } },
         { label: 'FACES', title: 'The surface between the moments filled, coloured by how loud', attrs: { 'data-viz-sphere': 'show:faces' } },
         { label: 'CLEAR', title: 'Blank the sphere; it fills again from now', attrs: { 'data-viz-sphere': 'clear' } },
+        { label: 'POP', title: 'Full screen (Esc or POP again: back)', attrs: { 'data-viz-sphere': 'pop' } },
+      ] },
+      { title: 'TREBLE', cols: 2, keys: [
+        { label: 'N', title: 'The treble at the north pole, the bass at the south', attrs: { 'data-viz-sphere': 'treble:n' } },
+        { label: 'S', title: 'The treble at the south pole, the bass at the north', attrs: { 'data-viz-sphere': 'treble:s' } },
       ] },
       { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
       { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
@@ -91,6 +101,11 @@ export class Sphere {
   private exag = 4;
   /** SPEED: how many times slower it turns */
   private slow = 1;
+  /** TREBLE: which pole the treble is at */
+  private treble: 'n' | 's' = 's';
+  /** a drag going on (the slow speeds draw every frame while it does) */
+  private dragging = false;
+  private drawnAt = 0;
   /** the meridians drawn live, newest first (kept, not made each frame) */
   private ms: Moment[] = [];
   /** the moments held, newest first, and how far the sphere has turned since */
@@ -121,6 +136,7 @@ export class Sphere {
       if (EXAGS.includes(s.exag)) this.exag = s.exag;
       if (SLOWS.includes(s.slow)) this.slow = s.slow;
       if (Number.isFinite(s.head)) this.head = s.head;
+      if (s.treble === 'n' || s.treble === 's') this.treble = s.treble;
     } catch {}
     mod.addEventListener('click', (e) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
@@ -134,7 +150,12 @@ export class Sphere {
         const ms = live.moments;
         this.since = ms.length ? ms[ms.length - 1].t : -Infinity;
         this.held = [];
-      } else if (what === 'show') this.show = v as Show;
+      } else if (what === 'pop') {
+        const scr = this.cv.closest<HTMLElement>('.viz-screen') ?? this.cv;
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void scr.requestFullscreen?.().catch(() => {});
+      } else if (what === 'treble') this.treble = v === 'n' ? 'n' : 's';
+      else if (what === 'show') this.show = v as Show;
       else if (what === 'heat') this.heat = v;
       else if (what === 'exag') this.exag = Number(v);
       else if (what === 'slow') { this.slow = Number(v); if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); } }
@@ -142,6 +163,7 @@ export class Sphere {
       this.keys();
     });
     this.keys();
+    document.addEventListener('fullscreenchange', () => this.keys());
     cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
     this.drag();
@@ -159,6 +181,7 @@ export class Sphere {
       mode = 'turn';
       for (let j = 0; j < this.headN; j += 2) if (Math.hypot(this.headPts[j] - px, this.headPts[j + 1] - py) < near) { mode = 'head'; break; }
       x0 = e.clientX; y0 = e.clientY;
+      this.dragging = true;
       cv.setPointerCapture(e.pointerId);
       cv.style.cursor = 'grabbing';
     });
@@ -179,6 +202,7 @@ export class Sphere {
     const up = () => {
       if (mode === 'head') this.save();
       mode = '';
+      this.dragging = false;
       cv.style.cursor = 'grab';
     };
     cv.addEventListener('pointerup', up);
@@ -187,7 +211,7 @@ export class Sphere {
   }
 
   private save(): void {
-    try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head, treble: this.treble })); } catch {}
   }
 
   /** this.ms = the live meridians, newest first, a turn's worth (COLS × SPEED) since CLEAR; returns how far the
@@ -212,7 +236,8 @@ export class Sphere {
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
       const [what, v] = k.dataset.vizSphere!.split(':');
-      const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'show' ? this.show === v
+      const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'pop' ? !!document.fullscreenElement
+        : what === 'treble' ? this.treble === v : what === 'show' ? this.show === v
         : what === 'heat' ? this.heat === v : what === 'slow' ? this.slow === Number(v) : this.exag === Number(v);
       k.classList.toggle('active', on);
       k.setAttribute('aria-pressed', String(on));
@@ -220,6 +245,9 @@ export class Sphere {
   }
 
   private draw(now: number): void {
+    // 1/16 and 1/32 hardly move: ten pictures a second (a turn is 5120 meridians), every frame while dragged
+    if (this.slow >= 16 && this.slow !== LONG && !this.dragging && now - this.drawnAt < 100) return;
+    this.drawnAt = now;
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     const c = theme(this.cv);
@@ -254,7 +282,7 @@ export class Sphere {
       for (let b = 0; b < BANDS; b++) {
         const lv = mo.bands[b];
         const r = 1 + lift * lv * lv;
-        const [cy0, sy0] = lat[b];
+        const [cy0, sy0] = lat[this.treble === 'n' ? BANDS - 1 - b : b];
         const x0 = sy0 * sl * r, y = cy0 * r, z0 = sy0 * cl * r;
         // the view: turned about the upright axis, then tipped toward the viewer
         const x = x0 * cyw + z0 * syw, z = -x0 * syw + z0 * cyw;

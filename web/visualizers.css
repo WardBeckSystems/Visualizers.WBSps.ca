@@ -29,3 +29,6 @@
 }
 .viz-mod > .viz-cfg-screw:hover, .viz-mod > .viz-cfg-screw:focus-visible { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c); outline: none; }
 .viz-mod.viz-cfg-open > .viz-cfg-screw { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c), 0 0 8px var(--wbs-legend, #ea580c); }
+/* CM-13 POP: the screen full screen, black edge to edge (user, 2026-12-08) */
+.viz-screen:fullscreen { width: 100%; height: 100%; background: var(--viz-screen, #050608); }
+.viz-screen:fullscreen canvas { border: 0; border-radius: 0; }

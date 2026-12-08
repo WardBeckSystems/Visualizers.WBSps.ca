@@ -18,11 +18,15 @@ import { audio } from '../../src/audio/audio-engine';
 import { onShown, isShown, ShownFrames } from '../../src/modules/visible-loop';
 
 export const N = 2048;
+/** The bass gets twice the FFT (user, 2026-12-08: "2x the FFT … on the bass"): the bands under BASS_HZ come from a
+ *  4096-point FFT of the same samples (11.7 Hz a bin at 48 kHz, not 23.4), the rest from the 2048 as before */
+const BASS_N = 2 * N;
+const BASS_HZ = 400;
 export const BANDS = 96;
 export const HZ = 24;
-/** moments kept: 40 s, so CM-13 at a quarter speed still goes all the way round (160 meridians × 4) and CM-8/9 at
- *  1/4 show their 40 s */
-export const KEEP = HZ * 40;
+/** moments kept: 214 s, so CM-13 at 1/32 still goes all the way round (160 meridians × 32 = 213 s; under the
+ *  five-minute history) and CM-8/9 at 1/4 show their 40 s */
+export const KEEP = HZ * 214;
 /** the moments most visualizers show: the last 10 s (CM-13 alone reaches further back) */
 export const RECENT = HZ * 10;
 /** at most this many moments caught up in one frame (back from off screen) */
@@ -66,6 +70,8 @@ export function fft(re: Float32Array, im: Float32Array): void {
  *  second a moment, out of live.seconds (a second a degree on the sphere, a point a second on the graphs) */
 export const LONG = 360;
 export const SLOWS = [0.25, 0.5, 1, 2, 4, LONG];
+/** CM-13's own: 1/16 and 1/32 too (user, 2026-12-08: "I would like it to be 1/16 and 1/32 speed") */
+export const SPHERE_SLOWS = [0.25, 0.5, 1, 2, 4, 16, 32, LONG];
 export const slowLabel = (x: number) => (x < 1 ? `\u00d7${1 / x}` : x === 1 ? 'FULL' : `1/${x}`);
 /** How long a scatter of `slow` reaches back, in words */
 export const spanWords = (slow: number) => (slow === LONG ? 'five minutes, a point a second' : `${Math.round(10 * slow * 10) / 10} s`);
@@ -87,8 +93,8 @@ type Draw = (now: number) => void;
 
 class Live {
   /** the last N samples of L and R; the last second of L+R for the Examiner's ring */
-  readonly l = new Float32Array(N);
-  readonly r = new Float32Array(N);
+  readonly l = new Float32Array(BASS_N);
+  readonly r = new Float32Array(BASS_N);
   at = 0;
   readonly second = new Float32Array(48000);
   secAt = 0;
@@ -116,6 +122,11 @@ class Live {
   private im = new Float32Array(N);
   private hann = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1)));
   private prev = new Float32Array(N / 2);
+  private bre = new Float32Array(BASS_N);
+  private bim = new Float32Array(BASS_N);
+  private bhann = Float32Array.from({ length: BASS_N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (BASS_N - 1)));
+  /** per band: its bins in the bass FFT, or -1 (from the main one) */
+  private bassEdges: Int32Array | null = null;
   private edges: Int32Array | null = null;
   private edgesRate = 0;
   private shown = 0;
@@ -139,7 +150,7 @@ class Live {
     let at = this.at, s = this.secAt;
     const sec = this.second, cap = Math.min(sec.length, rate);
     for (let i = 0; i < l.length; i++) {
-      this.l[at] = l[i]; this.r[at] = r[i]; at = (at + 1) & (N - 1);
+      this.l[at] = l[i]; this.r[at] = r[i]; at = (at + 1) & (BASS_N - 1);
       sec[s] = 0.5 * (l[i] + r[i]); s = (s + 1) % cap;
     }
     this.at = at; this.secAt = s;
@@ -188,7 +199,7 @@ class Live {
     let ss = 0, mm = 0, sd = 0, zc = 0, m2 = 0, m4 = 0;
     let prevS = 0;
     for (let i = 0; i < N; i++) {
-      const j = (this.at + i) & (N - 1);
+      const j = (this.at + BASS_N - N + i) & (BASS_N - 1);
       const m = 0.5 * (l[j] + r[j]), sdv = 0.5 * (l[j] - r[j]);
       re[i] = live ? m * hann[i] : 0; im[i] = 0;
       ss += m * m; mm += m * m; sd += sdv * sdv;
@@ -196,13 +207,14 @@ class Live {
       prevS = m;
     }
     const mean2 = ss / N;
-    for (let i = 0; i < N; i++) { const j = (this.at + i) & (N - 1); const m = 0.5 * (l[j] + r[j]); const q = m * m; m2 += q; m4 += q * q; }
+    for (let i = 0; i < N; i++) { const j = (this.at + BASS_N - N + i) & (BASS_N - 1); const m = 0.5 * (l[j] + r[j]); const q = m * m; m2 += q; m4 += q * q; }
     fft(re, im);
     if (!this.edges || this.edgesRate !== this.rate) {
       const bin = this.rate / N;
       this.edges = Int32Array.from({ length: BANDS + 1 }, (_, b) =>
         Math.max(1, Math.min(N / 2 - 1, Math.round((F_LO * Math.pow(F_HI / F_LO, b / BANDS)) / bin))));
       this.edgesRate = this.rate;
+      this.bassEdges = null;
     }
     const half = N / 2, bin = this.rate / N, norm = 4 / (N * N);
     let pSum = 0, pc = 0, logSum = 0, flux = 0;
@@ -216,9 +228,24 @@ class Live {
       const f = k * bin;
       if (f >= 55 && f <= 5000) chroma[((Math.round(12 * Math.log2(f / 440)) % 12) + 12 + 9) % 12] += p;
     }
+    // the bass FFT: all 4096 samples, for the bands under BASS_HZ
+    const bb = this.bassEdges ??= Int32Array.from({ length: BANDS + 1 }, (_, b) => {
+      const f = F_LO * Math.pow(F_HI / F_LO, b / BANDS);
+      return f < BASS_HZ ? Math.max(1, Math.round(f / (this.rate / BASS_N))) : -1;
+    });
+    const { bre, bim, bhann } = this;
+    for (let i = 0; i < BASS_N; i++) { const j = (this.at + i) & (BASS_N - 1); bre[i] = live ? 0.5 * (l[j] + r[j]) * bhann[i] : 0; bim[i] = 0; }
+    fft(bre, bim);
+    const bnorm = 4 / (BASS_N * BASS_N);
     const bands = new Float32Array(BANDS);
     const e = this.edges;
     for (let b = 0; b < BANDS; b++) {
+      if (bb[b] >= 0 && bb[b + 1] >= 0) {
+        let p = 0;
+        for (let k = bb[b]; k <= Math.max(bb[b], bb[b + 1] - 1); k++) p = Math.max(p, bre[k] * bre[k] + bim[k] * bim[k]);
+        bands[b] = clamp01((10 * Math.log10(p * bnorm + 1e-20) - DB_LO) / (DB_HI - DB_LO));
+        continue;
+      }
       let p = 0;
       for (let k = e[b]; k <= Math.max(e[b], e[b + 1] - 1); k++) p = Math.max(p, re[k] * re[k] + im[k] * im[k]);
       bands[b] = clamp01((10 * Math.log10(p * norm + 1e-20) - DB_LO) / (DB_HI - DB_LO));

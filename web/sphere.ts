@@ -23,7 +23,8 @@
  *         1/16 and 1/32 too (user, 2026-12-08), a turn 107 s and 213 s; drawn ten times a second there (it hardly moves)
  *         unless it is being dragged
  *   TREBLE N or S: the treble at the north pole or the south (user, 2026-12-08: "treble north / south")
- *   POP   the screen full screen (user, 2026-12-08: "a pop out that is full screen"); Esc or POP again to come back
+ *   POP   the sphere in a window of its own (user, 2026-12-08: "pop is pop out to new window"): the console at this tab with
+ *         ?popout&viz=sphere, where the screen fills the window (still dragged, still turning); Esc there closes it
  * The bass bands come from a 4096-point FFT, twice the rest (analysis.ts BASS_N).
  * The choices are remembered (HOLD is not).
  */
@@ -36,6 +37,8 @@ const TILT = 0.42;           // the north pole leans toward the viewer at first 
 const LEVELS = 12;           // colour steps by level
 const AGES = 4;              // fade steps by age
 const KEY = 'xtm.viz.sphere';
+/** this window is the sphere popped out (POP) */
+const POPPED = new URLSearchParams(location.search).get('viz') === 'sphere';
 const BUCKETS = 2 * AGES * LEVELS; // side × age × level, then the play head's two sides
 const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
 
@@ -80,7 +83,7 @@ export const sphereFace = (): string =>
         { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attrs: { 'data-viz-sphere': 'show:lines' } },
         { label: 'FACES', title: 'The surface between the moments filled, coloured by how loud', attrs: { 'data-viz-sphere': 'show:faces' } },
         { label: 'CLEAR', title: 'Blank the sphere; it fills again from now', attrs: { 'data-viz-sphere': 'clear' } },
-        { label: 'POP', title: 'Full screen (Esc or POP again: back)', attrs: { 'data-viz-sphere': 'pop' } },
+        { label: 'POP', title: 'POP OUT: the sphere in a window of its own (Esc there closes it)', attrs: { 'data-viz-sphere': 'pop' } },
       ] },
       { title: 'TREBLE', cols: 2, keys: [
         { label: 'N', title: 'The treble at the north pole, the bass at the south', attrs: { 'data-viz-sphere': 'treble:n' } },
@@ -151,9 +154,11 @@ export class Sphere {
         this.since = ms.length ? ms[ms.length - 1].t : -Infinity;
         this.held = [];
       } else if (what === 'pop') {
-        const scr = this.cv.closest<HTMLElement>('.viz-screen') ?? this.cv;
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else void scr.requestFullscreen?.().catch(() => {});
+        // the console in a new window at the tab this sphere is on, its screen filling that window
+        const page = +(this.mod.closest<HTMLElement>('[data-rack-page]')?.dataset.rackPage ?? 0);
+        const [view, skin] = location.hash.slice(1).split('/');
+        const url = `${location.pathname}?popout&viz=sphere#${(view || 'data').replace(/-\d+$/, '')}${page ? `-${page + 1}` : ''}${skin ? `/${skin}` : ''}`;
+        window.open(url, 'xtm-viz-sphere', `popup,width=${Math.min(window.screen.availWidth, 1100)},height=${Math.min(window.screen.availHeight, 1000)}`)?.focus();
       } else if (what === 'treble') this.treble = v === 'n' ? 'n' : 's';
       else if (what === 'show') this.show = v as Show;
       else if (what === 'heat') this.heat = v;
@@ -163,7 +168,13 @@ export class Sphere {
       this.keys();
     });
     this.keys();
-    document.addEventListener('fullscreenchange', () => this.keys());
+    // the popped-out window: the screen over the whole window, Esc closes it
+    if (POPPED) {
+      document.documentElement.classList.add('xtm-viz-pop');
+      (cv.closest<HTMLElement>('.viz-screen') ?? cv).classList.add('viz-popped');
+      document.title = 'CM-13 SPHERE · XTM';
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
+    }
     cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
     this.drag();
@@ -236,7 +247,7 @@ export class Sphere {
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
       const [what, v] = k.dataset.vizSphere!.split(':');
-      const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'pop' ? !!document.fullscreenElement
+      const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'pop' ? false
         : what === 'treble' ? this.treble === v : what === 'show' ? this.show === v
         : what === 'heat' ? this.heat === v : what === 'slow' ? this.slow === Number(v) : this.exag === Number(v);
       k.classList.toggle('active', on);

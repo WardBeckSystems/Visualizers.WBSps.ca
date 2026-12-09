@@ -1,20 +1,25 @@
 /*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /* VISUALIZERS (web/index.ts): each module a screen as wide as the face less 10 %, filling what its keys leave.
-   The screen is black glass in every theme (--viz-screen*); the bezel round it follows the theme (css/themes/<theme>.css). */
+   The screen is clear glass on the module in every theme (--viz-screen*); the bezel round it follows the theme (css/themes/<theme>.css). */
 .viz-mod {
   --viz-face-hi: #fff6cc; --viz-face-mid: #fbb024; --viz-face-lo: #b85104; --viz-face-y: 38%; --viz-bezel: #0b0c0e;
   --viz-ink: rgba(20, 16, 8, 0.88); --viz-hot: rgba(153, 27, 27, 0.9); --viz-grid: rgba(20, 16, 8, 0.3);
-  /* the screens themselves are black glass (user, 2026-12-05: "it should be on a black background here not the
-     sunrise"): light ink, a bright red play head, faint grid */
-  --viz-screen: #050608; --viz-screen-ink: rgba(236, 230, 214, 0.9); --viz-screen-hot: rgba(255, 72, 52, 0.95); --viz-screen-grid: rgba(236, 230, 214, 0.2);
+  /* the screens are clear glass on the module (user, 2026-12-08: "this should not be black background it should be
+     clear translucent on the module", "the dots should be white", "no more black"): the module's own plate shows
+     through a faint wash, white ink, a bright red play head, faint grid */
+  --viz-screen: rgba(255, 255, 255, 0.04); --viz-screen-ink: rgba(255, 255, 255, 0.92); --viz-screen-hot: rgba(255, 72, 52, 0.95); --viz-screen-grid: rgba(255, 255, 255, 0.2);
 }
 .wbs-mod.viz-mod[data-rack-units="2"] { --rack-units: 2; }
 .wbs-mod.viz-mod[data-rack-units="3"] { --rack-units: 3; }
 .viz-mod .viz-screen { flex: 1 1 auto; min-height: 0; width: 90%; }
-.viz-mod .viz-screen canvas { width: 100%; height: 100%; box-sizing: border-box; border-radius: 3px; border: 2px solid var(--viz-bezel); touch-action: none;
+.viz-mod .viz-screen canvas { width: 100%; height: 100%; box-sizing: border-box; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.14); touch-action: none;
   background: var(--viz-screen); }
 .viz-mod [data-viz="3d"], .viz-mod [data-viz="4d"] { cursor: grab; }
 .viz-fields { flex: none; width: 90%; align-self: center; font: 700 0.6rem/1 ui-monospace, monospace; }
+/* the EXAMINER's readings: on the same clear glass, light type (was a cream table) */
+.viz-mod .viz-fields.wbs-lines { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--viz-screen-ink); box-shadow: none; }
+.viz-mod .viz-fields.wbs-lines > .wbs-line + .wbs-line { border-top-color: rgba(255, 255, 255, 0.1); }
+.viz-mod .viz-fields .wbs-line, .viz-mod .viz-fields .wbs-line b, .viz-mod .viz-fields .wbs-line span { color: var(--viz-screen-ink); background: none; }
 .viz-fields .wbs-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 5px; }
 .viz-fields .wbs-line b { font-weight: 800; }
 .viz-fields .wbs-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -31,5 +36,5 @@
 .viz-mod.viz-cfg-open > .viz-cfg-screw { box-shadow: 0 0 0 2px var(--wbs-legend, #ea580c), 0 0 8px var(--wbs-legend, #ea580c); }
 /* CM-13 POP: the screen full screen, black edge to edge (user, 2026-12-08) */
 /* POP: the sphere's screen over the whole of its own window (sphere.ts POPPED); the module's rack zoom undone */
-html.xtm-viz-pop .viz-screen.viz-popped { position: fixed; inset: 0; z-index: 100000; width: 100vw !important; height: 100vh !important; margin: 0; zoom: calc(1 / var(--rack-z, 1)); background: var(--viz-screen, #050608); }
+html.xtm-viz-pop .viz-screen.viz-popped { position: fixed; inset: 0; z-index: 100000; width: 100vw !important; height: 100vh !important; margin: 0; zoom: calc(1 / var(--rack-z, 1)); background: var(--wbs-panel, #1b1d21); }
 html.xtm-viz-pop .viz-screen.viz-popped canvas { border: 0; border-radius: 0; }

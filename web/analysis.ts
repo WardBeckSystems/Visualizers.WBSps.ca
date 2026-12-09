@@ -304,7 +304,7 @@ export function theme(el: Element): Ink {
   if (ink?.key === key) return ink;
   const cs = getComputedStyle(el);
   const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-  ink = { key, bg: v('--viz-screen', '#050608'), ink: v('--viz-screen-ink', '#ece6d6'), hot: v('--viz-screen-hot', '#ff4834'), grid: v('--viz-screen-grid', 'rgba(236, 230, 214, 0.2)'), bezel: v('--viz-bezel', '#0b0c0e') };
+  ink = { key, bg: v('--viz-screen', 'rgba(255, 255, 255, 0.04)'), ink: v('--viz-screen-ink', '#ffffff'), hot: v('--viz-screen-hot', '#ff4834'), grid: v('--viz-screen-grid', 'rgba(236, 230, 214, 0.2)'), bezel: v('--viz-bezel', '#0b0c0e') };
   return ink;
 }
 

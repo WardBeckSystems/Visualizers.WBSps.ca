@@ -266,7 +266,7 @@ export class Sphere {
     if (!s) return;
     const { g, w, h } = s;
     const scale = HEATS.find((x) => x.id === this.heat)?.stops;
-    // every scale on the black screen (the canvas's CSS background, --viz-screen)
+    // every scale on the clear screen (the canvas's CSS background, --viz-screen)
     const body = c.bg;
     // live: the newest first; held: the moments held, still turning at the moments' pace
     let ms: Moment[], spin: number;
@@ -343,8 +343,9 @@ export class Sphere {
       g.globalAlpha = k;
       put(bins[BUCKETS + side], c.hot, lw * 2, true);
     };
-    paint(0, 0.35);
-    // the body of the sphere between the far side and the near
+    paint(0, 0.22);
+    // the body of the sphere between the far side and the near: the clear screen's own faint wash (no black disc;
+    // the far side is drawn dimmer, so the near reads over it)
     g.globalAlpha = 0.8;
     g.fillStyle = body;
     g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();

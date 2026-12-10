@@ -42,4 +42,6 @@ loop run only while one of the modules is on screen.
 The source suite: `LikeDotAudio/APK.softapp.VISUALIZER.*` (private launcher places) and the public
 VISUALIZER.Like.audio and SCANALYZER.Like.audio (APK.audio, MIT), whose ideas are ported, not their code.
 
+Test procedure and link check: [TEST.md](TEST.md).
+
 Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.

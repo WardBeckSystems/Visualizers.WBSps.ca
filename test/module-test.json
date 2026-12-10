@@ -1,0 +1,5 @@
+{
+  "views": [
+    {"view": "data", "minModules": 3, "models": ["CM-13", "CM-8", "CM-9", "CM-10", "CM-11", "CM-12"]}
+  ]
+}
